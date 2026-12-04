@@ -48,6 +48,7 @@ export interface MultiSeriesTrendData {
 interface TrendsChartProps {
   data?: TrendData[];
   multiSeries?: MultiSeriesTrendData | null;
+  colorMap?: Record<string, string>;
   loading: boolean;
 }
 
@@ -64,14 +65,16 @@ const SERIES_COLORS = [
   '#ea580c',
 ];
 
-const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, loading }) => {
+const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, colorMap, loading }) => {
   const isMulti = Boolean(multiSeries);
+  const pointCount = isMulti ? (multiSeries?.labels.length ?? 0) : data.length;
+  const isSparse = pointCount > 0 && pointCount <= 15;
 
   const chartData = isMulti && multiSeries
     ? {
         labels: multiSeries.labels,
         datasets: multiSeries.series.map((s, idx) => {
-          const color = SERIES_COLORS[idx % SERIES_COLORS.length];
+          const color = colorMap?.[s.key] ?? SERIES_COLORS[idx % SERIES_COLORS.length];
           return {
             label: s.label,
             data: s.data,
@@ -81,8 +84,8 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, loadi
             pointBackgroundColor: color,
             pointBorderColor: '#ffffff',
             pointBorderWidth: 1,
-            pointRadius: 2,
-            pointHoverRadius: 5,
+            pointRadius: isSparse ? 4 : 2,
+            pointHoverRadius: 6,
             tension: 0.3,
             fill: false,
           };
@@ -100,8 +103,8 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, loadi
             pointBackgroundColor: '#0369a1',
             pointBorderColor: '#ffffff',
             pointBorderWidth: 2,
-            pointRadius: 3,
-            pointHoverRadius: 6,
+            pointRadius: isSparse ? 5 : 3,
+            pointHoverRadius: 7,
             tension: 0.4,
             fill: true,
           },
@@ -154,7 +157,9 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, loadi
       },
       y: {
         beginAtZero: true,
+        grace: '20%',
         ticks: {
+          precision: 0,
           color: '#0c4a6e',
           font: { size: 12 },
         },

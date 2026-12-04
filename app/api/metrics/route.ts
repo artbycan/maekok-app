@@ -35,7 +35,7 @@ export async function GET(request: Request) {
           by: ["groupname"],
           where: {
             ...where,
-            groupname: { not: null },
+            groupname: where.groupname ?? { not: null },
           },
           _sum: { total_count: true },
           orderBy: { _sum: { total_count: "desc" } },

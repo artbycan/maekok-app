@@ -162,7 +162,25 @@ export async function GET(request: Request) {
     const resolvedHospitalName = (hospcode: string, fallback: string) =>
       hospitalStatsMap.get(hospcode)?.hosname || fallback;
 
-    const hospitals: HospitalSummaryRow[] = SURVEILLANCE_HOSPITALS.map((h) => {
+    const provinceFilter = searchParams.get("province")?.trim() || "";
+    const districtFilter = searchParams.get("district")?.trim() || "";
+    const hospitalIdFilters = new Set(
+      searchParams
+        .getAll("hospitalIds")
+        .map((id) => id.trim())
+        .filter(Boolean)
+    );
+
+    const scopedHospitals = SURVEILLANCE_HOSPITALS.filter((h) => {
+      if (provinceFilter && h.provcode !== provinceFilter) return false;
+      if (districtFilter && h.district !== districtFilter) return false;
+      if (hospitalIdFilters.size > 0 && !hospitalIdFilters.has(h.hospcode)) {
+        return false;
+      }
+      return true;
+    });
+
+    const hospitals: HospitalSummaryRow[] = scopedHospitals.map((h) => {
       const stats = hospitalStatsMap.get(h.hospcode);
       const byGroup: HospitalGroupBreakdown[] = stats
         ? Array.from(stats.groupMap.entries())
@@ -198,7 +216,7 @@ export async function GET(request: Request) {
 
     const icd10Summary: PdfIcd10SummaryRow[] = PDF_ICD10_ITEMS.map((item) => {
       const acc = icdAccumulator.get(item.order);
-      const byHospital: Icd10HospitalBreakdown[] = SURVEILLANCE_HOSPITALS.map(
+      const byHospital: Icd10HospitalBreakdown[] = scopedHospitals.map(
         (h) => {
           const perHosp = acc?.hospitalMap.get(h.hospcode);
           return {

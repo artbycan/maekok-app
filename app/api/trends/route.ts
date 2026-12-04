@@ -18,6 +18,9 @@ export interface MultiSeriesTrendResponse {
 
 function toBucketKey(dateServ: Date, view: string): string {
   const dateStr = dateServ.toISOString().split("T")[0];
+  if (view === "monthly") {
+    return dateStr.slice(0, 7);
+  }
   if (view !== "weekly") {
     return dateStr;
   }
@@ -90,7 +93,7 @@ export async function GET(request: Request) {
     if (groupBy === "group") {
       const grouped = await prisma.maekok_summary_aggregated.groupBy({
         by: ["date_serv", "groupname"],
-        where: { ...where, groupname: { not: null } },
+        where: { ...where, groupname: where.groupname ?? { not: null } },
         _sum: { total_count: true },
         orderBy: { date_serv: "asc" },
       });
@@ -119,19 +122,19 @@ export async function GET(request: Request) {
       },
     });
 
-    if (view === "weekly") {
-      const weeklyTotals: Record<string, number> = {};
+    if (view === "weekly" || view === "monthly") {
+      const bucketTotals: Record<string, number> = {};
       dailyData.forEach((item) => {
-        const weekKey = toBucketKey(item.date_serv, "weekly");
-        weeklyTotals[weekKey] =
-          (weeklyTotals[weekKey] || 0) + (Number(item._sum.total_count) || 0);
+        const bucketKey = toBucketKey(item.date_serv, view);
+        bucketTotals[bucketKey] =
+          (bucketTotals[bucketKey] || 0) + (Number(item._sum.total_count) || 0);
       });
 
-      const formattedData = Object.keys(weeklyTotals)
+      const formattedData = Object.keys(bucketTotals)
         .sort()
-        .map((weekKey) => ({
-          date: weekKey,
-          จำนวนผู้ป่วย: weeklyTotals[weekKey],
+        .map((bucketKey) => ({
+          date: bucketKey,
+          จำนวนผู้ป่วย: bucketTotals[bucketKey],
         }));
       return NextResponse.json(formattedData);
     }

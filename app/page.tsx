@@ -66,6 +66,7 @@ import {
   FileSpreadsheet,
   Info,
   Eye,
+  Stethoscope,
 } from "lucide-react";
 import {
   Dialog,
@@ -86,7 +87,17 @@ import type {
   PdfIcd10SummaryRow,
   SurveillanceSummaryResponse,
 } from "@/app/api/surveillance-summary/route";
-import { SURVEILLANCE_DEFAULT_START_DATE } from "@/lib/surveillance-config";
+import {
+  DISEASE_GROUP_COLOR_MAP,
+  getDiseaseGroupColor,
+  getHospitalColor,
+  getIcd10Color,
+  HOSPITAL_COLOR_MAP,
+  PDF_ICD10_ITEMS,
+  SURVEILLANCE_DEFAULT_START_DATE,
+  SURVEILLANCE_HOSPITAL_COUNT,
+  SURVEILLANCE_PROVINCES,
+} from "@/lib/surveillance-config";
 
 const TrendsChart = dynamic(() => import("@/components/TrendsChart"), {
   ssr: false,
@@ -98,6 +109,7 @@ interface HospitalOption {
   id: string;
   name: string;
   province: string;
+  district: string;
 }
 interface ProvinceOption {
   id: string;
@@ -144,6 +156,34 @@ function getGuidelineStartDate(): Date {
   return new Date(year, month - 1, day);
 }
 
+const PercentageProgressBar = ({
+  value,
+  color,
+}: {
+  value: number;
+  color: string;
+}) => {
+  const clamped = Math.max(0, Math.min(100, value));
+  return (
+    <div className="flex items-center justify-end gap-2.5 min-w-[140px]">
+      <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+        {clamped > 0 && (
+          <div
+            className="h-full rounded-full animate-progress-bar"
+            style={{
+              width: `${clamped}%`,
+              backgroundColor: color,
+            }}
+          />
+        )}
+      </div>
+      <span className="w-11 text-right text-xs font-medium text-slate-700 tabular-nums">
+        {clamped.toFixed(1)}%
+      </span>
+    </div>
+  );
+};
+
 function formatDateServ(dateValue: string): string {
   const datePart = dateValue.split("T")[0];
   const [year, month, day] = datePart.split("-").map(Number);
@@ -188,16 +228,52 @@ const MetricCard = ({
   </Card>
 );
 
+const HospitalColorDot = ({
+  hospcode,
+  color,
+}: {
+  hospcode?: string;
+  color?: string;
+}) => (
+  <Hospital
+    aria-hidden="true"
+    className="w-4 h-4 shrink-0"
+    style={{
+      color: color || (hospcode ? getHospitalColor(hospcode) : "#64748b"),
+    }}
+  />
+);
+
+const DiseaseColorIcon = ({
+  diagcode,
+  group,
+  color,
+}: {
+  diagcode?: string | null;
+  group?: string | null;
+  color?: string;
+}) => (
+  <Stethoscope
+    aria-hidden="true"
+    className="w-4 h-4 shrink-0"
+    style={{
+      color: color || getIcd10Color(diagcode, group),
+    }}
+  />
+);
+
 const Top5List = ({
   title,
   data,
   icon,
   loading,
+  renderItemIcon,
 }: {
   title: string;
   data: Top5Data[];
   icon: React.ReactNode;
   loading: boolean;
+  renderItemIcon?: (name: string) => React.ReactNode;
 }) => (
   <Card className="shadow-md border-blue-100 h-full">
     <CardHeader>
@@ -221,7 +297,10 @@ const Top5List = ({
                 key={index}
                 className="flex justify-between items-center text-sm"
               >
-                <span className="text-blue-800 truncate pr-2">{item.name}</span>
+                <span className="flex items-center gap-2 text-blue-800 truncate pr-2">
+                  {renderItemIcon?.(item.name)}
+                  <span className="truncate">{item.name}</span>
+                </span>
                 <Badge
                   variant="secondary"
                   className="bg-blue-100 text-blue-800 flex-shrink-0"
@@ -279,7 +358,9 @@ export default function ReportPage() {
     topHospitals: [],
     topGroups: [],
   });
-  const [trendsView, setTrendsView] = useState<"daily" | "weekly">("weekly");
+  const [trendsView, setTrendsView] = useState<"daily" | "weekly" | "monthly">(
+    "weekly",
+  );
   const [showAllIcd10, setShowAllIcd10] = useState(false);
   const [selectedHospitalDetail, setSelectedHospitalDetail] =
     useState<HospitalSummaryRow | null>(null);
@@ -295,10 +376,12 @@ export default function ReportPage() {
 
   const availableHospitals = useMemo(
     () =>
-      selectedProvince
-        ? hospitals.filter((h) => h.province === selectedProvince)
-        : hospitals,
-    [hospitals, selectedProvince],
+      hospitals.filter((h) => {
+        if (selectedProvince && h.province !== selectedProvince) return false;
+        if (selectedDistrict && h.district !== selectedDistrict) return false;
+        return true;
+      }),
+    [hospitals, selectedProvince, selectedDistrict],
   );
 
   const availableDistricts = useMemo(() => {
@@ -640,6 +723,16 @@ export default function ReportPage() {
     }
   };
 
+  const handleDistrictChange = (value: string) => {
+    const nextDistrict = value === "all" ? "" : value;
+    setSelectedDistrict(nextDistrict);
+    if (nextDistrict) {
+      setSelectedHosps((prev) =>
+        prev.filter((h) => h.district === nextDistrict),
+      );
+    }
+  };
+
   const handleGroupChange = (value: string) => {
     const nextGroup = value === "all" ? "" : value;
     setSelectedGroup(nextGroup);
@@ -676,6 +769,76 @@ export default function ReportPage() {
     [icd10Summary],
   );
 
+  const selectedProvinceName = useMemo(
+    () => provinces.find((p) => p.id === selectedProvince)?.name || selectedProvince,
+    [provinces, selectedProvince],
+  );
+
+  const activeFilters: {
+    key: string;
+    label: string;
+    value: string;
+    onRemove: () => void;
+  }[] = [];
+
+  if (startDate) {
+    activeFilters.push({
+      key: "startDate",
+      label: "ตั้งแต่",
+      value: format(startDate, "dd MMM yyyy", { locale: th }),
+      onRemove: () => handleStartDateSelect(undefined),
+    });
+  }
+  if (endDate) {
+    activeFilters.push({
+      key: "endDate",
+      label: "ถึง",
+      value: format(endDate, "dd MMM yyyy", { locale: th }),
+      onRemove: () => setEndDate(undefined),
+    });
+  }
+  if (selectedProvince) {
+    activeFilters.push({
+      key: "province",
+      label: "จังหวัด",
+      value: selectedProvinceName,
+      onRemove: () => handleProvinceChange("all"),
+    });
+  }
+  if (selectedDistrict) {
+    activeFilters.push({
+      key: "district",
+      label: "อำเภอ",
+      value: selectedDistrict,
+      onRemove: () => handleDistrictChange("all"),
+    });
+  }
+  if (selectedGroup) {
+    activeFilters.push({
+      key: "group",
+      label: "กลุ่มอาการ",
+      value: selectedGroup,
+      onRemove: () => handleGroupChange("all"),
+    });
+  }
+  if (selectedDiagcode) {
+    activeFilters.push({
+      key: "diagcode",
+      label: "รหัส ICD-10",
+      value: selectedDiagcode,
+      onRemove: () => setSelectedDiagcode(""),
+    });
+  }
+  selectedHosps.forEach((hosp) => {
+    activeFilters.push({
+      key: `hosp-${hosp.id}`,
+      label: "โรงพยาบาล",
+      value: `${hosp.name} (${hosp.id})`,
+      onRemove: () =>
+        setSelectedHosps((prev) => prev.filter((h) => h.id !== hosp.id)),
+    });
+  });
+
   return (
     <main className="p-4 md:p-6 lg:p-8 bg-slate-50 min-h-screen">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -684,9 +847,12 @@ export default function ReportPage() {
           <div className="flex items-center gap-2">
             <Info className="w-4 h-4 text-blue-600 flex-shrink-0" />
             <span>
-              <strong>แนวทางเฝ้าระวังกรณีปนเปื้อนสารหนูลำน้ำกก:</strong>{" "}
-              สถานพยาบาลเฝ้าระวัง 8 แห่ง (เชียงราย 7, เชียงใหม่ 1) • รหัส ICD-10
-              เฝ้าระวัง 31 รายการ • *
+              <strong>แนวทางเฝ้าระวังกรณีปนเปื้อนสารหนู:</strong>{" "}
+              สถานพยาบาลเฝ้าระวัง {SURVEILLANCE_HOSPITAL_COUNT} แห่ง (
+              {SURVEILLANCE_PROVINCES.map(
+                (p) => `${p.name} ${p.hospitalCount}`,
+              ).join(", ")}
+              ) • รหัส ICD-10 เฝ้าระวัง {PDF_ICD10_ITEMS.length} รายการ • *
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -723,7 +889,7 @@ export default function ReportPage() {
           <MetricCard
             title="จำนวน รพ. ที่รายงาน"
             value={metrics?.hospitalCount ?? 0}
-            subtitle="จากเป้าหมายเฝ้าระวัง 8 แห่ง"
+            subtitle={`จากเป้าหมายเฝ้าระวัง ${SURVEILLANCE_HOSPITAL_COUNT} แห่ง`}
             icon={<Hospital className="h-5 w-5 text-blue-500" />}
             loading={loading.dashboard}
           />
@@ -867,9 +1033,7 @@ export default function ReportPage() {
                 </Label>
                 <Select
                   value={selectedDistrict || "all"}
-                  onValueChange={(value) =>
-                    setSelectedDistrict(value === "all" ? "" : value)
-                  }
+                  onValueChange={handleDistrictChange}
                   disabled={availableDistricts.length === 0}
                 >
                   <SelectTrigger className="border-blue-300 hover:bg-blue-50 text-blue-900">
@@ -954,7 +1118,7 @@ export default function ReportPage() {
                   htmlFor="hospital-search"
                   className="text-blue-900 font-medium"
                 >
-                  ค้นหาโรงพยาบาล (8 แห่งเฝ้าระวัง)
+                  ค้นหาโรงพยาบาล ({SURVEILLANCE_HOSPITAL_COUNT} แห่งเฝ้าระวัง)
                 </Label>
                 <Popover
                   open={openHospitalPopover}
@@ -1018,14 +1182,18 @@ export default function ReportPage() {
                                     )}
                                   </div>
                                   <div className="flex-1 min-w-0">
-                                    <div className="font-medium text-blue-900 truncate">
-                                      {h.name}
+                                    <div className="flex items-center gap-2 font-medium text-blue-900 truncate">
+                                      <HospitalColorDot hospcode={h.id} />
+                                      <span className="truncate">{h.name}</span>
                                     </div>
-                                    <div className="flex justify-between text-xs text-blue-600">
+                                    <div className="flex justify-between gap-2 text-xs text-blue-600">
                                       <span>รหัส: {h.id}</span>
-                                      {provinceName && (
-                                        <span>จ.{provinceName}</span>
-                                      )}
+                                      <span className="truncate">
+                                        {h.district ? `อ.${h.district} ` : ""}
+                                        {provinceName
+                                          ? `จ.${provinceName}`
+                                          : ""}
+                                      </span>
                                     </div>
                                   </div>
                                 </div>
@@ -1039,29 +1207,42 @@ export default function ReportPage() {
                 </Popover>
               </div>
             </div>
-            {selectedHosps.length > 0 && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {selectedHosps.map((hosp) => (
-                  <Badge
-                    key={hosp.id}
-                    variant="secondary"
-                    className="flex items-center gap-2 px-3 py-1 bg-blue-100 text-blue-800 border-blue-200"
-                  >
-                    <span className="truncate max-w-xs">{hosp.name}</span>
-                    <button
-                      onClick={() =>
-                        setSelectedHosps((prev) =>
-                          prev.filter((h) => h.id !== hosp.id),
-                        )
-                      }
-                      className="text-blue-600 hover:text-blue-800"
+            <div className="mt-5 pt-4 border-t border-blue-100">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-blue-900 mr-1">
+                  ตัวกรองที่ใช้งานอยู่
+                  {activeFilters.length > 0
+                    ? ` (${activeFilters.length} รายการ):`
+                    : ":"}
+                </span>
+                {activeFilters.length > 0 ? (
+                  activeFilters.map((filter) => (
+                    <Badge
+                      key={filter.key}
+                      variant="secondary"
+                      className="flex items-center gap-1.5 px-2.5 py-1 bg-blue-100 text-blue-900 border border-blue-200"
                     >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </Badge>
-                ))}
+                      <span className="text-blue-700 font-medium">
+                        {filter.label}:
+                      </span>
+                      <span className="truncate max-w-xs">{filter.value}</span>
+                      <button
+                        type="button"
+                        onClick={filter.onRemove}
+                        aria-label={`ลบตัวกรอง ${filter.label}`}
+                        className="ml-0.5 text-blue-600 hover:text-blue-900 rounded-full p-0.5 hover:bg-blue-200/70 transition-colors"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </Badge>
+                  ))
+                ) : (
+                  <span className="text-xs text-slate-500">
+                    แสดงข้อมูลทั้งหมดทุกปี (ไม่ได้เลือกตัวกรอง)
+                  </span>
+                )}
               </div>
-            )}
+            </div>
           </CardContent>
         </Card>
 
@@ -1075,7 +1256,11 @@ export default function ReportPage() {
                 </CardTitle>
                 <CardDescription className="text-blue-700 mt-1">
                   กราฟเส้นแสดงจำนวนผู้ป่วยรวม
-                  {trendsView === "daily" ? "รายวัน" : "รายสัปดาห์"}
+                  {trendsView === "daily"
+                    ? "รายวัน"
+                    : trendsView === "weekly"
+                      ? "รายสัปดาห์"
+                      : "รายเดือน"}
                 </CardDescription>
               </div>
               <div className="flex items-center gap-2">
@@ -1093,6 +1278,13 @@ export default function ReportPage() {
                 >
                   รายสัปดาห์
                 </Button>
+                <Button
+                  size="sm"
+                  variant={trendsView === "monthly" ? "default" : "outline"}
+                  onClick={() => setTrendsView("monthly")}
+                >
+                  รายเดือน
+                </Button>
               </div>
             </div>
           </CardHeader>
@@ -1109,13 +1301,15 @@ export default function ReportPage() {
                 แนวโน้มผู้ป่วยรายสัปดาห์ แยกรายโรงพยาบาล
               </CardTitle>
               <CardDescription className="text-blue-700">
-                รวมข้อมูลเป็นรายสัปดาห์ แยกตามสถานพยาบาลเฝ้าระวังทั้ง 8 แห่ง
+                รวมข้อมูลเป็นรายสัปดาห์ แยกตามสถานพยาบาลเฝ้าระวังทั้ง{" "}
+                {SURVEILLANCE_HOSPITAL_COUNT} แห่ง
                 (คลิกชื่อ รพ. บนกราฟเพื่อเปิด/ปิดเส้น)
               </CardDescription>
             </CardHeader>
             <CardContent className="h-[380px] pt-2">
               <TrendsChart
                 multiSeries={weeklyByHospital}
+                colorMap={HOSPITAL_COLOR_MAP}
                 loading={loading.dashboard}
               />
             </CardContent>
@@ -1134,6 +1328,7 @@ export default function ReportPage() {
             <CardContent className="h-[380px] pt-2">
               <TrendsChart
                 multiSeries={weeklyByGroup}
+                colorMap={DISEASE_GROUP_COLOR_MAP}
                 loading={loading.dashboard}
               />
             </CardContent>
@@ -1153,27 +1348,45 @@ export default function ReportPage() {
             data={top5Data.topHospitals}
             icon={<Building className="h-5 w-5 text-blue-600" />}
             loading={loading.dashboard}
+            renderItemIcon={(name) => {
+              const matched = hospitals.find((h) => h.name === name);
+              return matched ? (
+                <HospitalColorDot hospcode={matched.id} />
+              ) : null;
+            }}
           />
           <Top5List
             title="กลุ่มอาการที่พบสูงสุด"
             data={top5Data.topGroups}
             icon={<ListChecks className="h-5 w-5 text-blue-600" />}
             loading={loading.dashboard}
+            renderItemIcon={(name) => (
+              <DiseaseColorIcon color={getDiseaseGroupColor(name)} />
+            )}
           />
         </div>
 
-        {/* Section: 8 Surveillance Hospitals Summary (PDF Page 3) */}
+        {/* Section: 9 Surveillance Hospitals Summary */}
         <Card className="border-0 shadow-lg">
           <CardHeader className="bg-gradient-to-r from-blue-800 to-blue-600 rounded-t-lg">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <CardTitle className="text-cyan-50 flex items-center gap-2">
                   <Hospital className="w-5 h-5" />
-                  <span>สถานพยาบาลที่เฝ้าระวังทั้ง 8 แห่ง </span>
+                  <span>
+                    {selectedProvince ||
+                    selectedDistrict ||
+                    selectedHosps.length > 0
+                      ? `สถานพยาบาลที่เฝ้าระวังตามตัวกรอง (${hospitalSummary.length} แห่ง)`
+                      : `สถานพยาบาลที่เฝ้าระวังทั้ง ${SURVEILLANCE_HOSPITAL_COUNT} แห่ง`}
+                  </span>
                 </CardTitle>
                 <CardDescription className="text-blue-200 mt-1">
-                  แสดงจำนวนผู้ป่วยรวมของโรงพยาบาลเฝ้าระวังในจังหวัดเชียงราย (7
-                  แห่ง) และเชียงใหม่ (1 แห่ง) —
+                  แสดงจำนวนผู้ป่วยรวมของโรงพยาบาลเฝ้าระวังใน
+                  {SURVEILLANCE_PROVINCES.map(
+                    (p) => `จังหวัด${p.name} (${p.hospitalCount} แห่ง)`,
+                  ).join(" และ ")}{" "}
+                  —
                   คลิกแถวเพื่อดูรายละเอียดแยกตามอาการโรค
                 </CardDescription>
               </div>
@@ -1190,7 +1403,7 @@ export default function ReportPage() {
           <CardContent className="pt-6">
             {loading.dashboard ? (
               <div className="space-y-2">
-                {[...Array(8)].map((_, i) => (
+                {[...Array(SURVEILLANCE_HOSPITAL_COUNT)].map((_, i) => (
                   <Skeleton key={i} className="h-9 w-full bg-blue-100" />
                 ))}
               </div>
@@ -1223,46 +1436,60 @@ export default function ReportPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {hospitalSummary.map((h) => (
-                      <TableRow
-                        key={h.hospcode}
-                        onClick={() => {
-                          setShowAllHospitalIcd10(false);
-                          setSelectedHospitalDetail(h);
-                        }}
-                        className="hover:bg-blue-50/70 cursor-pointer"
-                      >
-                        <TableCell className="text-center font-medium">
-                          {h.order}
-                        </TableCell>
-                        <TableCell>{h.provname}</TableCell>
-                        <TableCell>{h.district}</TableCell>
-                        <TableCell className="font-medium text-blue-900">
-                          {h.name}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{h.hospcode}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right font-semibold text-blue-900">
-                          {h.totalCases.toLocaleString()}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="border-blue-300 text-blue-800 hover:bg-blue-100"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setShowAllHospitalIcd10(false);
-                              setSelectedHospitalDetail(h);
-                            }}
-                          >
-                            <Eye className="w-4 h-4 mr-1" />
-                            ดูรายละเอียด
-                          </Button>
+                    {hospitalSummary.length > 0 ? (
+                      hospitalSummary.map((h, index) => (
+                        <TableRow
+                          key={h.hospcode}
+                          onClick={() => {
+                            setShowAllHospitalIcd10(false);
+                            setSelectedHospitalDetail(h);
+                          }}
+                          className="hover:bg-blue-50/70 cursor-pointer"
+                        >
+                          <TableCell className="text-center font-medium">
+                            {index + 1}
+                          </TableCell>
+                          <TableCell>{h.provname}</TableCell>
+                          <TableCell>{h.district}</TableCell>
+                          <TableCell className="font-medium text-blue-900">
+                            <span className="inline-flex items-center gap-2">
+                              <HospitalColorDot hospcode={h.hospcode} />
+                              <span>{h.name}</span>
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{h.hospcode}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right font-semibold text-blue-900">
+                            {h.totalCases.toLocaleString()}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-blue-300 text-blue-800 hover:bg-blue-100"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setShowAllHospitalIcd10(false);
+                                setSelectedHospitalDetail(h);
+                              }}
+                            >
+                              <Eye className="w-4 h-4 mr-1" />
+                              ดูรายละเอียด
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell
+                          colSpan={7}
+                          className="h-20 text-center text-blue-600"
+                        >
+                          ไม่พบสถานพยาบาลตามตัวกรองที่เลือก
                         </TableCell>
                       </TableRow>
-                    ))}
+                    )}
                   </TableBody>
                 </Table>
               </div>
@@ -1309,7 +1536,7 @@ export default function ReportPage() {
           <CardContent className="pt-6">
             {loading.dashboard ? (
               <div className="space-y-2">
-                {[...Array(8)].map((_, i) => (
+                {[...Array(SURVEILLANCE_HOSPITAL_COUNT)].map((_, i) => (
                   <Skeleton key={i} className="h-9 w-full bg-blue-100" />
                 ))}
               </div>
@@ -1359,7 +1586,13 @@ export default function ReportPage() {
                             {item.name}
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline">{item.icd10Label}</Badge>
+                            <span className="inline-flex items-center gap-1.5">
+                              <DiseaseColorIcon
+                                diagcode={item.icd10Label}
+                                group={item.category}
+                              />
+                              <Badge variant="outline">{item.icd10Label}</Badge>
+                            </span>
                           </TableCell>
                           <TableCell className="text-xs text-slate-600">
                             {item.matchedCodes.length > 0 ? (
@@ -1481,10 +1714,23 @@ export default function ReportPage() {
                             {formatDateServ(row.date_serv)}
                           </TableCell>
                           <TableCell>{row.hospcode}</TableCell>
-                          <TableCell>{row.hosname}</TableCell>
+                          <TableCell>
+                            <span className="inline-flex items-center gap-2">
+                              <HospitalColorDot hospcode={row.hospcode} />
+                              <span>{row.hosname}</span>
+                            </span>
+                          </TableCell>
                           <TableCell>{row.provname}</TableCell>
                           <TableCell>{row.dist_name_th}</TableCell>
-                          <TableCell>{row.diagcode}</TableCell>
+                          <TableCell>
+                            <span className="inline-flex items-center gap-1.5 font-medium text-blue-900">
+                              <DiseaseColorIcon
+                                diagcode={row.diagcode}
+                                group={row.groupname}
+                              />
+                              <span>{row.diagcode}</span>
+                            </span>
+                          </TableCell>
                           <TableCell>{row.groupname}</TableCell>
                           <TableCell className="text-right">
                             {row.total_count}
@@ -1594,9 +1840,14 @@ export default function ReportPage() {
               <DialogHeader>
                 <div className="flex flex-wrap items-start justify-between gap-3 pr-6">
                   <div>
-                    <DialogTitle className="text-blue-900 text-lg">
-                      {selectedHospitalDetail.name} (รหัส:{" "}
-                      {selectedHospitalDetail.hospcode})
+                    <DialogTitle className="text-blue-900 text-lg flex items-center gap-2">
+                      <HospitalColorDot
+                        hospcode={selectedHospitalDetail.hospcode}
+                      />
+                      <span>
+                        {selectedHospitalDetail.name} (รหัส:{" "}
+                        {selectedHospitalDetail.hospcode})
+                      </span>
                     </DialogTitle>
                     <DialogDescription className="mt-1">
                       อ.{selectedHospitalDetail.district} จ.
@@ -1644,24 +1895,31 @@ export default function ReportPage() {
                       <TableBody>
                         {selectedHospitalDetail.byGroup.length > 0 ? (
                           selectedHospitalDetail.byGroup.map((g) => {
-                            const pct =
+                            const pctValue =
                               selectedHospitalDetail.totalCases > 0
-                                ? (
-                                    (g.totalCases /
-                                      selectedHospitalDetail.totalCases) *
-                                    100
-                                  ).toFixed(1)
-                                : "0.0";
+                                ? (g.totalCases /
+                                    selectedHospitalDetail.totalCases) *
+                                  100
+                                : 0;
+                            const groupColor = getDiseaseGroupColor(
+                              g.groupname,
+                            );
                             return (
                               <TableRow key={g.groupname}>
                                 <TableCell className="text-blue-900">
-                                  {g.groupname}
+                                  <span className="inline-flex items-center gap-2">
+                                    <DiseaseColorIcon color={groupColor} />
+                                    <span>{g.groupname}</span>
+                                  </span>
                                 </TableCell>
                                 <TableCell className="text-right font-semibold text-blue-900">
                                   {g.totalCases.toLocaleString()}
                                 </TableCell>
-                                <TableCell className="text-right text-slate-600">
-                                  {pct}%
+                                <TableCell className="text-right">
+                                  <PercentageProgressBar
+                                    value={pctValue}
+                                    color={groupColor}
+                                  />
                                 </TableCell>
                               </TableRow>
                             );
@@ -1740,7 +1998,15 @@ export default function ReportPage() {
                               {item.name}
                             </TableCell>
                             <TableCell>
-                              <Badge variant="outline">{item.icd10Label}</Badge>
+                              <span className="inline-flex items-center gap-1.5">
+                                <DiseaseColorIcon
+                                  diagcode={item.icd10Label}
+                                  group={item.category}
+                                />
+                                <Badge variant="outline">
+                                  {item.icd10Label}
+                                </Badge>
+                              </span>
                             </TableCell>
                             <TableCell className="text-xs text-slate-600">
                               {item.matchedCodes.length > 0
@@ -1788,10 +2054,16 @@ export default function ReportPage() {
               <DialogHeader>
                 <div className="flex flex-wrap items-start justify-between gap-3 pr-6">
                   <div>
-                    <DialogTitle className="text-blue-900 text-lg">
-                      ข้อที่ {selectedIcd10Detail.order}:{" "}
-                      {selectedIcd10Detail.name} (
-                      {selectedIcd10Detail.icd10Label})
+                    <DialogTitle className="text-blue-900 text-lg flex items-center gap-2">
+                      <DiseaseColorIcon
+                        diagcode={selectedIcd10Detail.icd10Label}
+                        group={selectedIcd10Detail.category}
+                      />
+                      <span>
+                        ข้อที่ {selectedIcd10Detail.order}:{" "}
+                        {selectedIcd10Detail.name} (
+                        {selectedIcd10Detail.icd10Label})
+                      </span>
                     </DialogTitle>
                     <DialogDescription className="mt-1">
                       หมวด: {selectedIcd10Detail.category} • ผู้ป่วยรวม{" "}
@@ -1836,13 +2108,12 @@ export default function ReportPage() {
                   </TableHeader>
                   <TableBody>
                     {selectedIcd10Detail.byHospital.map((bh, idx) => {
-                      const pct =
+                      const pctValue =
                         selectedIcd10Detail.totalCases > 0
-                          ? (
-                              (bh.totalCases / selectedIcd10Detail.totalCases) *
-                              100
-                            ).toFixed(1)
-                          : "0.0";
+                          ? (bh.totalCases / selectedIcd10Detail.totalCases) *
+                            100
+                          : 0;
+                      const hospColor = getHospitalColor(bh.hospcode);
                       return (
                         <TableRow key={bh.hospcode}>
                           <TableCell className="text-center">
@@ -1851,7 +2122,10 @@ export default function ReportPage() {
                           <TableCell>{bh.provname}</TableCell>
                           <TableCell>{bh.district}</TableCell>
                           <TableCell className="font-medium text-blue-900">
-                            {bh.name}
+                            <span className="inline-flex items-center gap-2">
+                              <HospitalColorDot hospcode={bh.hospcode} />
+                              <span>{bh.name}</span>
+                            </span>
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline">{bh.hospcode}</Badge>
@@ -1864,8 +2138,11 @@ export default function ReportPage() {
                           <TableCell className="text-right font-semibold text-blue-900">
                             {bh.totalCases.toLocaleString()}
                           </TableCell>
-                          <TableCell className="text-right text-slate-600">
-                            {pct}%
+                          <TableCell className="text-right">
+                            <PercentageProgressBar
+                              value={pctValue}
+                              color={hospColor}
+                            />
                           </TableCell>
                         </TableRow>
                       );

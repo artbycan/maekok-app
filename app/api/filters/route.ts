@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
   getSurveillanceHospitalCodes,
+  SURVEILLANCE_HOSPITALS,
   SURVEILLANCE_PROVINCE_CODES,
 } from "@/lib/surveillance-config";
 
 export interface FilterData {
-  hospitals: { id: string; name: string; province: string }[];
+  hospitals: { id: string; name: string; province: string; district: string }[];
   provinces: { id: string; name: string }[];
   districts: { name: string; province: string }[];
   groups: { name: string }[];
@@ -27,9 +28,10 @@ export async function GET() {
             hospcode: true,
             hosname: true,
             provcode: true,
+            dist_name_th: true,
           },
           where: { hospcode: { in: allowedHospitalCodes } },
-          distinct: ["hospcode", "hosname", "provcode"],
+          distinct: ["hospcode", "hosname", "provcode", "dist_name_th"],
           orderBy: {
             hosname: "asc",
           },
@@ -84,17 +86,26 @@ export async function GET() {
         }),
       ]);
 
+    const configuredHospitalMap = new Map(
+      SURVEILLANCE_HOSPITALS.map((h) => [h.hospcode, h])
+    );
+
     const hospitalMap = new Map<
       string,
-      { id: string; name: string; province: string }
+      { id: string; name: string; province: string; district: string }
     >();
     hospitalData.forEach((h) => {
-      if (!hospitalMap.has(h.hospcode)) {
+      const configured = configuredHospitalMap.get(h.hospcode);
+      const existing = hospitalMap.get(h.hospcode);
+      if (!existing) {
         hospitalMap.set(h.hospcode, {
           id: h.hospcode,
-          name: h.hosname || "N/A",
-          province: h.provcode || "N/A",
+          name: h.hosname || configured?.name || "N/A",
+          province: h.provcode || configured?.provcode || "N/A",
+          district: h.dist_name_th || configured?.district || "",
         });
+      } else if (!existing.district && h.dist_name_th) {
+        existing.district = h.dist_name_th;
       }
     });
     const hospitals = Array.from(hospitalMap.values());

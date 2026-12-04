@@ -13,7 +13,10 @@ import { Calendar as CalendarIcon, Check, ChevronsUpDown } from 'lucide-react';
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { format } from 'date-fns';
 import { th } from 'date-fns/locale';
-import { PDF_ICD10_ITEMS } from '@/lib/surveillance-config';
+import {
+  PDF_ICD10_ITEMS,
+  SURVEILLANCE_PROVINCES,
+} from '@/lib/surveillance-config';
 
 axios.defaults.withCredentials = true;
 
@@ -34,10 +37,7 @@ interface Submission {
   }[];
 }
 
-const provinces = [
-  { id: '50', name: 'เชียงใหม่' },
-  { id: '57', name: 'เชียงราย' }
-]
+const provinces = SURVEILLANCE_PROVINCES.map(({ id, name }) => ({ id, name }));
 
 const codes: Record<string, string[]> = PDF_ICD10_ITEMS.reduce<Record<string, string[]>>(
   (acc, item) => {

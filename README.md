@@ -1,36 +1,124 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Maekok Surveillance App
+
+ระบบติดตามและเฝ้าระวังข้อมูลผู้ป่วยกรณีปนเปื้อนสารหนูลำน้ำกก พัฒนาด้วย Next.js, Prisma และ PostgreSQL
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
+npx prisma generate
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+เปิดเบราว์เซอร์ไปที่ [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## คู่มือการตั้งค่าโรงพยาบาล จังหวัด และสีแสดงผล
 
-## Learn More
+ระบบออกแบบให้ใช้ไฟล์ **`lib/surveillance-config.ts`** เป็นศูนย์กลางเพียงไฟล์เดียว (**Single Source of Truth**) เมื่อแก้ไขรายการใน `SURVEILLANCE_HOSPITALS` ส่วนต่างๆ ของระบบจะอัปเดตตามอัตโนมัติ ได้แก่:
+- ตัวกรองข้อมูล (จังหวัด, อำเภอ, โรงพยาบาล) ใน `/api/filters`
+- การคำนวณและสรุปข้อมูลในทุก API (`/api/metrics`, `/api/trends`, `/api/surveillance-summary`, `/api/top5`, `/api/raw-data`, `/api/map-data`, `/api/report`)
+- ข้อความสรุปจำนวนโรงพยาบาลและจำนวนแยกตามจังหวัดบนหน้าเว็บ
+- สีเส้นบนกราฟและไอคอนโรงพยาบาลแยกสีหน้าชื่อโรงพยาบาลในทุกตารางและหน้าต่างรายละเอียด
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 1. วิธีเพิ่มโรงพยาบาลใหม่
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+เปิดไฟล์ `lib/surveillance-config.ts` แล้วเพิ่มรายการใหม่ในอาร์เรย์ `SURVEILLANCE_HOSPITALS`:
 
-## Deploy on Vercel
+```ts
+export const SURVEILLANCE_HOSPITALS: readonly SurveillanceHospital[] = [
+  // ... รายการโรงพยาบาลเดิม ...
+  {
+    order: 10,                        // ลำดับการแสดงผล
+    hospcode: "11195",                // รหัสสถานพยาบาล 5 หลัก (HCODE) ต้องตรงกับคอลัมน์ hospcode ใน DB
+    name: "โรงพยาบาลแม่สรวย",          // ชื่อโรงพยาบาล (ใช้เป็นค่า fallback หาก DB ยังไม่มีชื่อ)
+    district: "แม่สรวย",              // ชื่ออำเภอ ต้องตรงกับคอลัมน์ dist_name_th ใน DB
+    provcode: "57",                   // รหัสจังหวัด 2 หลัก ต้องตรงกับคอลัมน์ provcode ใน DB
+    provname: "เชียงราย",              // ชื่อจังหวัด (ไม่ต้องมีคำว่า "จังหวัด")
+    color: "#ea580c",                 // รหัสสี HEX สำหรับแสดงบนกราฟและไอคอนหน้าชื่อ รพ.
+  },
+];
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+> **ข้อควรตรวจสอบก่อนเพิ่ม:**
+> - ค่า `hospcode`, `district` (`dist_name_th`), และ `provcode` ควรตรงกับข้อมูลจริงในตาราง `maekok_summary_aggregated` เพื่อให้การกรองตามอำเภอและการดึงข้อมูลทำงานตรงกัน
+> - สามารถตรวจสอบค่าจริงจากฐานข้อมูลด้วยคำสั่ง SQL:
+>   ```sql
+>   SELECT DISTINCT hospcode, hosname, dist_name_th, provcode, provname
+>   FROM maekok_summary_aggregated
+>   WHERE hosname ILIKE '%ชื่อโรงพยาบาล%';
+>   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+### 2. วิธีเพิ่มจังหวัดใหม่
+
+**ไม่ต้องแก้ไขไฟล์อื่นเพิ่มเติม** — เพียงเพิ่มโรงพยาบาลใน `SURVEILLANCE_HOSPITALS` โดยระบุ `provcode` (รหัสจังหวัด 2 หลัก) และ `provname` (ชื่อจังหวัด) ของจังหวัดใหม่ เช่น เพิ่มจังหวัดพะเยา (`provcode: "56"`):
+
+```ts
+  {
+    order: 10,
+    hospcode: "10726",
+    name: "โรงพยาบาลพะเยา",
+    district: "เมืองพะเยา",
+    provcode: "56",
+    provname: "พะเยา",
+    color: "#0d9488",
+  },
+```
+
+ระบบจะสร้างรายการ `SURVEILLANCE_PROVINCES` และ `SURVEILLANCE_PROVINCE_CODES` จาก `SURVEILLANCE_HOSPITALS` โดยอัตโนมัติ (รวมถึงหน้า `/submit` และข้อความสรุปบนหน้าแดชบอร์ด)
+
+---
+
+### 3. การกำหนด / เปลี่ยนสีแสดงผลประจำโรงพยาบาล
+
+เปลี่ยนค่าฟิลด์ `color` ของโรงพยาบาลนั้นใน `SURVEILLANCE_HOSPITALS` ด้วยรหัสสี HEX (`#RRGGBB`) สีที่ตั้งค่าจะถูกนำไปใช้พร้อมกันทั้ง:
+- เส้นและจุด Legend ในกราฟ **แนวโน้มผู้ป่วยรายสัปดาห์ แยกรายโรงพยาบาล**
+- ไอคอนโรงพยาบาลแยกสีหน้าชื่อโรงพยาบาลใน **ตารางสถานพยาบาลที่เฝ้าระวัง**, **ตารางข้อมูลรายวัน**, **Top 5 โรงพยาบาล**, **Dropdown ค้นหาโรงพยาบาล**, และ **หน้าต่างรายละเอียด (Dialog)**
+
+#### ตารางสีที่ใช้งานอยู่ในปัจจุบัน
+
+| รหัส รพ. | ชื่อสถานพยาบาล | รหัสสี HEX |
+| :--- | :--- | :--- |
+| `10674` | โรงพยาบาลเชียงรายประชานุเคราะห์ | `#0369a1` |
+| `15012` | โรงพยาบาลสมเด็จพระญาณสังวรณ์ | `#7c3aed` |
+| `11202` | โรงพยาบาลเวียงเชียงรุ้ง | `#db2777` |
+| `11192` | โรงพยาบาลแม่จัน | `#059669` |
+| `28823` | โรงพยาบาลดอยหลวง | `#4f46e5` |
+| `11193` | โรงพยาบาลเชียงแสน | `#0891b2` |
+| `11194` | โรงพยาบาลแม่สาย | `#dc2626` |
+| `11454` | โรงพยาบาลสมเด็จพระยุพราชเชียงของ | `#65a30d` |
+| `11126` | โรงพยาบาลแม่อาย | `#d97706` |
+
+#### ตัวอย่างสีแนะนำสำหรับโรงพยาบาลใหม่ (ไม่ซ้ำกับสีเดิม)
+- ส้มเข้ม: `#ea580c`
+- เขียวอมฟ้า (Teal): `#0d9488`
+- ม่วงเข้ม (Fuchsia): `#c026d3`
+- น้ำเงินเข้ม (Blue): `#2563eb`
+- น้ำตาล/ทองแดง: `#b45309`
+- เทาเข้ม (Slate): `#475569`
+
+---
+
+### 4. การจำกัดรายการ รพ. ชั่วคราวผ่าน Environment Variable (ทางเลือก)
+
+หากต้องการจำกัดรหัสโรงพยาบาลเฉพาะบางแห่งในสภาพแวดล้อม Production โดยไม่แก้โค้ด สามารถกำหนดใน `.env`:
+
+```env
+SURVEILLANCE_HOSPITAL_CODES=10674,11194,11454
+```
+
+*(หากไม่ได้ตั้งค่านี้ ระบบจะใช้รหัสทั้งหมดจาก `SURVEILLANCE_HOSPITALS` โดยอัตโนมัติ)*
+
+---
+
+## การตรวจสอบหลังแก้ไข
+
+```bash
+npm run lint
+npm run build
+```

@@ -96,3 +96,17 @@
     @apply bg-background text-foreground;
   }
 }
+
+@keyframes progress-bar-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-progress-bar {
+  transform-origin: left center;
+  animation: progress-bar-fill 750ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

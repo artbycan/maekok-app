@@ -51,10 +51,13 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen flex flex-col`}
       >
         <Navbar />
-        {children}
+        <div className="flex-1">{children}</div>
+        <footer className="bg-slate-50 border-t border-blue-100 py-4 px-4 text-center text-sm text-blue-800/80">
+          <span>@Editby copycoconut</span>
+        </footer>
       </body>
     </html>
   );
