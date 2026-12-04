@@ -166,7 +166,7 @@ const PercentageProgressBar = ({
   const clamped = Math.max(0, Math.min(100, value));
   return (
     <div className="flex items-center justify-end gap-2.5 min-w-[140px]">
-      <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+      <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
         {clamped > 0 && (
           <div
             className="h-full rounded-full animate-progress-bar"
@@ -177,7 +177,7 @@ const PercentageProgressBar = ({
           />
         )}
       </div>
-      <span className="w-11 text-right text-xs font-medium text-slate-700 tabular-nums">
+      <span className="w-11 text-right text-xs font-medium text-foreground/80 tabular-nums">
         {clamped.toFixed(1)}%
       </span>
     </div>
@@ -206,22 +206,26 @@ const MetricCard = ({
   icon: React.ReactNode;
   loading: boolean;
 }) => (
-  <Card className="shadow-md border-blue-100 transition-transform hover:scale-105">
+  <Card className="border border-border/80 bg-card shadow-xs hover:shadow-md transition-all duration-200">
     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-      <CardTitle className="text-sm font-medium text-blue-800">
+      <CardTitle className="text-sm font-medium text-muted-foreground">
         {title}
       </CardTitle>
-      {icon}
+      <div className="rounded-lg bg-sky-50 dark:bg-sky-950/60 p-2 text-sky-600 dark:text-sky-400">
+        {icon}
+      </div>
     </CardHeader>
     <CardContent>
       {loading ? (
         <Skeleton className="h-8 w-3/4" />
       ) : (
         <>
-          <div className="text-2xl font-bold text-blue-900">
+          <div className="text-2xl font-bold tracking-tight text-foreground tabular-nums truncate">
             {typeof value === "number" ? value.toLocaleString() : value}
           </div>
-          {subtitle && <p className="text-xs text-blue-600 mt-1">{subtitle}</p>}
+          {subtitle && (
+            <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>
+          )}
         </>
       )}
     </CardContent>
@@ -275,14 +279,16 @@ const Top5List = ({
   loading: boolean;
   renderItemIcon?: (name: string) => React.ReactNode;
 }) => (
-  <Card className="shadow-md border-blue-100 h-full">
-    <CardHeader>
-      <CardTitle className="text-md font-semibold text-blue-900 flex items-center gap-2">
-        {icon}
+  <Card className="border border-border/80 bg-card shadow-xs h-full">
+    <CardHeader className="pb-3 border-b border-border/50">
+      <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
+        <span className="rounded-md bg-sky-50 dark:bg-sky-950/60 p-1.5 text-sky-600 dark:text-sky-400">
+          {icon}
+        </span>
         {title}
       </CardTitle>
     </CardHeader>
-    <CardContent>
+    <CardContent className="pt-4">
       {loading ? (
         <div className="space-y-3">
           {[...Array(5)].map((_, i) => (
@@ -290,27 +296,27 @@ const Top5List = ({
           ))}
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-2.5">
           {data.length > 0 ? (
             data.map((item, index) => (
               <li
                 key={index}
-                className="flex justify-between items-center text-sm"
+                className="flex justify-between items-center text-sm gap-2"
               >
-                <span className="flex items-center gap-2 text-blue-800 truncate pr-2">
+                <span className="flex items-center gap-2 text-foreground/90 truncate pr-2">
                   {renderItemIcon?.(item.name)}
                   <span className="truncate">{item.name}</span>
                 </span>
                 <Badge
                   variant="secondary"
-                  className="bg-blue-100 text-blue-800 flex-shrink-0"
+                  className="bg-muted text-foreground font-medium tabular-nums flex-shrink-0"
                 >
                   {item.count.toLocaleString()}
                 </Badge>
               </li>
             ))
           ) : (
-            <p className="text-sm text-gray-500">ไม่มีข้อมูล</p>
+            <p className="text-sm text-muted-foreground">ไม่มีข้อมูล</p>
           )}
         </ul>
       )}
@@ -840,14 +846,16 @@ export default function ReportPage() {
   });
 
   return (
-    <main className="p-4 md:p-6 lg:p-8 bg-slate-50 min-h-screen">
+    <main className="p-4 md:p-6 lg:p-8 bg-background min-h-screen">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Section: Guideline Banner */}
-        <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-blue-900">
-          <div className="flex items-center gap-2">
-            <Info className="w-4 h-4 text-blue-600 flex-shrink-0" />
-            <span>
-              <strong>แนวทางเฝ้าระวังกรณีปนเปื้อนสารหนู:</strong>{" "}
+        <div className="bg-sky-50/80 dark:bg-sky-950/35 border border-sky-200/70 dark:border-sky-800/50 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-foreground">
+          <div className="flex items-center gap-2.5">
+            <Info className="w-4 h-4 text-sky-600 dark:text-sky-400 flex-shrink-0" />
+            <span className="text-foreground/90">
+              <strong className="text-foreground">
+                แนวทางเฝ้าระวังกรณีปนเปื้อนสารหนู:
+              </strong>{" "}
               สถานพยาบาลเฝ้าระวัง {SURVEILLANCE_HOSPITAL_COUNT} แห่ง (
               {SURVEILLANCE_PROVINCES.map(
                 (p) => `${p.name} ${p.hospitalCount}`,
@@ -883,59 +891,61 @@ export default function ReportPage() {
                 ? `ตั้งแต่ ${format(startDate, "dd MMM yyyy", { locale: th })}`
                 : "ข้อมูลทั้งหมดทุกปี"
             }
-            icon={<Users className="h-5 w-5 text-blue-500" />}
+            icon={<Users className="h-4 w-4" />}
             loading={loading.dashboard}
           />
           <MetricCard
             title="จำนวน รพ. ที่รายงาน"
             value={metrics?.hospitalCount ?? 0}
             subtitle={`จากเป้าหมายเฝ้าระวัง ${SURVEILLANCE_HOSPITAL_COUNT} แห่ง`}
-            icon={<Hospital className="h-5 w-5 text-blue-500" />}
+            icon={<Hospital className="h-4 w-4" />}
             loading={loading.dashboard}
           />
           <MetricCard
             title="จังหวัดที่พบสูงสุด"
             value={metrics?.topProvince ?? "N/A"}
-            icon={<BarChart className="h-5 w-5 text-blue-500" />}
+            icon={<BarChart className="h-4 w-4" />}
             loading={loading.dashboard}
           />
           <MetricCard
             title="กลุ่มอาการที่พบสูงสุด"
             value={metrics?.topGroup ?? "N/A"}
-            icon={<Activity className="h-5 w-5 text-blue-500" />}
+            icon={<Activity className="h-4 w-4" />}
             loading={loading.dashboard}
           />
         </div>
 
         {/* Section: Filters */}
-        <Card className="border-0 shadow-lg">
-          <CardHeader className="bg-gradient-to-r from-blue-800 to-blue-600 rounded-t-lg">
-            <div className="flex items-center justify-between">
+        <Card className="border border-border/80 bg-card shadow-sm overflow-hidden py-0 gap-0">
+          <CardHeader className="bg-gradient-to-r from-blue-800 to-blue-600 dark:from-slate-900 dark:to-slate-800/90 dark:border-b dark:border-slate-800 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
-                <CardTitle className="text-cyan-50 flex items-center gap-2">
-                  <Filter className="w-5 h-5" />
+                <CardTitle className="text-white text-base font-semibold flex items-center gap-2">
+                  <Filter className="w-4 h-4" />
                   <span>ตัวกรองข้อมูล</span>
                 </CardTitle>
-                <CardDescription className="text-blue-200">
+                <CardDescription className="text-blue-100 dark:text-slate-400">
                   กรองข้อมูลตามช่วงเวลา จังหวัด อำเภอ โรงพยาบาล กลุ่มอาการ
                   และรหัส ICD-10
                 </CardDescription>
               </div>
               <Button
                 variant="destructive"
+                size="sm"
                 onClick={clearFilters}
                 disabled={loading.table}
+                className="shadow-xs"
               >
-                <X className="w-4 h-4 mr-2" /> ล้างตัวกรอง
+                <X className="w-4 h-4 mr-1.5" /> ล้างตัวกรอง
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="pt-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <div className="space-y-2">
+          <CardContent className="pt-5 pb-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div className="space-y-1.5">
                 <Label
                   htmlFor="start-date"
-                  className="text-blue-900 font-medium"
+                  className="text-foreground/80 text-xs font-medium"
                 >
                   ช่วงเวลาเริ่มต้น
                 </Label>
@@ -944,17 +954,19 @@ export default function ReportPage() {
                     <Button
                       id="start-date"
                       variant="outline"
-                      className="w-full justify-start text-left font-normal border-blue-300 hover:bg-blue-50 text-blue-900"
+                      className="w-full justify-start text-left font-normal border-input bg-background hover:bg-accent/50 text-foreground"
                     >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      <CalendarIcon className="mr-2 h-4 w-4 text-muted-foreground" />
                       {startDate ? (
                         format(startDate, "PPP", { locale: th })
                       ) : (
-                        <span>เลือกวันที่ (ทั้งหมด)</span>
+                        <span className="text-muted-foreground">
+                          เลือกวันที่ (ทั้งหมด)
+                        </span>
                       )}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0 border-blue-200 shadow-lg">
+                  <PopoverContent className="w-auto p-0 border-border shadow-lg">
                     <Calendar
                       mode="single"
                       selected={startDate}
@@ -966,8 +978,11 @@ export default function ReportPage() {
                   </PopoverContent>
                 </Popover>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="end-date" className="text-blue-900 font-medium">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="end-date"
+                  className="text-foreground/80 text-xs font-medium"
+                >
                   ช่วงเวลาสิ้นสุด
                 </Label>
                 <Popover>
@@ -975,18 +990,20 @@ export default function ReportPage() {
                     <Button
                       id="end-date"
                       variant="outline"
-                      className="w-full justify-start text-left font-normal border-blue-300 hover:bg-blue-50 text-blue-900"
+                      className="w-full justify-start text-left font-normal border-input bg-background hover:bg-accent/50 text-foreground"
                       disabled={!startDate}
                     >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      <CalendarIcon className="mr-2 h-4 w-4 text-muted-foreground" />
                       {endDate ? (
                         format(endDate, "PPP", { locale: th })
                       ) : (
-                        <span>เลือกวันที่</span>
+                        <span className="text-muted-foreground">
+                          เลือกวันที่
+                        </span>
                       )}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0 border-blue-200 shadow-lg">
+                  <PopoverContent className="w-auto p-0 border-border shadow-lg">
                     <Calendar
                       mode="single"
                       selected={endDate}
@@ -999,8 +1016,11 @@ export default function ReportPage() {
                   </PopoverContent>
                 </Popover>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="province" className="text-blue-900 font-medium">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="province"
+                  className="text-foreground/80 text-xs font-medium"
+                >
                   จังหวัด
                 </Label>
                 <Select
@@ -1008,27 +1028,24 @@ export default function ReportPage() {
                   onValueChange={handleProvinceChange}
                   disabled={provinces.length === 0}
                 >
-                  <SelectTrigger className="border-blue-300 hover:bg-blue-50 text-blue-900">
+                  <SelectTrigger className="border-input bg-background hover:bg-accent/50 text-foreground">
                     <SelectValue placeholder="เลือกจังหวัด..." />
                   </SelectTrigger>
-                  <SelectContent className="border-blue-200 shadow-lg">
-                    <SelectItem value="all" className="hover:bg-blue-50">
-                      ทั้งหมด
-                    </SelectItem>
+                  <SelectContent className="border-border shadow-lg">
+                    <SelectItem value="all">ทั้งหมด</SelectItem>
                     {provinces.map((prov) => (
-                      <SelectItem
-                        key={prov.id}
-                        value={prov.id}
-                        className="hover:bg-blue-50"
-                      >
+                      <SelectItem key={prov.id} value={prov.id}>
                         {prov.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="district" className="text-blue-900 font-medium">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="district"
+                  className="text-foreground/80 text-xs font-medium"
+                >
                   อำเภอ
                 </Label>
                 <Select
@@ -1036,27 +1053,24 @@ export default function ReportPage() {
                   onValueChange={handleDistrictChange}
                   disabled={availableDistricts.length === 0}
                 >
-                  <SelectTrigger className="border-blue-300 hover:bg-blue-50 text-blue-900">
+                  <SelectTrigger className="border-input bg-background hover:bg-accent/50 text-foreground">
                     <SelectValue placeholder="เลือกอำเภอ..." />
                   </SelectTrigger>
-                  <SelectContent className="border-blue-200 shadow-lg">
-                    <SelectItem value="all" className="hover:bg-blue-50">
-                      ทั้งหมด
-                    </SelectItem>
+                  <SelectContent className="border-border shadow-lg">
+                    <SelectItem value="all">ทั้งหมด</SelectItem>
                     {availableDistricts.map((d) => (
-                      <SelectItem
-                        key={d.name}
-                        value={d.name}
-                        className="hover:bg-blue-50"
-                      >
+                      <SelectItem key={d.name} value={d.name}>
                         {d.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="group" className="text-blue-900 font-medium">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="group"
+                  className="text-foreground/80 text-xs font-medium"
+                >
                   กลุ่มอาการ
                 </Label>
                 <Select
@@ -1064,27 +1078,24 @@ export default function ReportPage() {
                   onValueChange={handleGroupChange}
                   disabled={groups.length === 0}
                 >
-                  <SelectTrigger className="border-blue-300 hover:bg-blue-50 text-blue-900">
+                  <SelectTrigger className="border-input bg-background hover:bg-accent/50 text-foreground">
                     <SelectValue placeholder="เลือกกลุ่มอาการ..." />
                   </SelectTrigger>
-                  <SelectContent className="border-blue-200 shadow-lg">
-                    <SelectItem value="all" className="hover:bg-blue-50">
-                      ทั้งหมด
-                    </SelectItem>
+                  <SelectContent className="border-border shadow-lg">
+                    <SelectItem value="all">ทั้งหมด</SelectItem>
                     {groups.map((group) => (
-                      <SelectItem
-                        key={group.name}
-                        value={group.name}
-                        className="hover:bg-blue-50"
-                      >
+                      <SelectItem key={group.name} value={group.name}>
                         {group.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="diagcode" className="text-blue-900 font-medium">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="diagcode"
+                  className="text-foreground/80 text-xs font-medium"
+                >
                   รหัสวินิจฉัยโรค (ICD-10)
                 </Label>
                 <Select
@@ -1094,29 +1105,23 @@ export default function ReportPage() {
                   }
                   disabled={availableDiagcodes.length === 0}
                 >
-                  <SelectTrigger className="border-blue-300 hover:bg-blue-50 text-blue-900">
+                  <SelectTrigger className="border-input bg-background hover:bg-accent/50 text-foreground">
                     <SelectValue placeholder="เลือกรหัสโรค..." />
                   </SelectTrigger>
-                  <SelectContent className="border-blue-200 shadow-lg max-h-[300px]">
-                    <SelectItem value="all" className="hover:bg-blue-50">
-                      ทั้งหมด
-                    </SelectItem>
+                  <SelectContent className="border-border shadow-lg max-h-[300px]">
+                    <SelectItem value="all">ทั้งหมด</SelectItem>
                     {availableDiagcodes.map((d) => (
-                      <SelectItem
-                        key={d.code}
-                        value={d.code}
-                        className="hover:bg-blue-50"
-                      >
+                      <SelectItem key={d.code} value={d.code}>
                         {d.code}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2 md:col-span-2">
+              <div className="space-y-1.5 md:col-span-2">
                 <Label
                   htmlFor="hospital-search"
-                  className="text-blue-900 font-medium"
+                  className="text-foreground/80 text-xs font-medium"
                 >
                   ค้นหาโรงพยาบาล ({SURVEILLANCE_HOSPITAL_COUNT} แห่งเฝ้าระวัง)
                 </Label>
@@ -1129,26 +1134,30 @@ export default function ReportPage() {
                       variant="outline"
                       role="combobox"
                       aria-expanded={openHospitalPopover}
-                      className="w-full justify-between border-blue-300 hover:bg-blue-50 text-blue-900"
+                      className="w-full justify-between border-input bg-background hover:bg-accent/50 text-foreground font-normal"
                       disabled={availableHospitals.length === 0}
                     >
-                      {selectedHosps.length > 0
-                        ? `เลือกแล้ว ${selectedHosps.length} แห่ง`
-                        : "เลือกโรงพยาบาล..."}
+                      {selectedHosps.length > 0 ? (
+                        `เลือกแล้ว ${selectedHosps.length} แห่ง`
+                      ) : (
+                        <span className="text-muted-foreground">
+                          เลือกโรงพยาบาล...
+                        </span>
+                      )}
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0 border-blue-200 shadow-lg">
-                    <Command>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0 border-border shadow-lg">
+                    <Command className="bg-popover">
                       <CommandInput
                         placeholder="ค้นหาโรงพยาบาล..."
-                        className="border-blue-100 focus:ring-2 focus:ring-cyan-500"
+                        className="border-border"
                       />
                       <CommandList className="max-h-[300px] overflow-y-auto">
-                        <CommandEmpty className="text-blue-800 py-4 text-center">
+                        <CommandEmpty className="text-muted-foreground py-4 text-center text-sm">
                           ไม่พบโรงพยาบาล
                         </CommandEmpty>
-                        <CommandGroup className="bg-white">
+                        <CommandGroup className="bg-popover">
                           {availableHospitals.map((h) => {
                             const provinceName = provinces.find(
                               (p) => p.id === h.province,
@@ -1167,14 +1176,14 @@ export default function ReportPage() {
                                       : [...prev, h],
                                   );
                                 }}
-                                className="aria-selected:bg-blue-50 hover:bg-blue-50 cursor-pointer"
+                                className="cursor-pointer"
                               >
                                 <div className="flex items-center gap-2 w-full">
                                   <div
-                                    className={`w-4 h-4 flex items-center justify-center rounded border mr-2 ${
+                                    className={`w-4 h-4 flex items-center justify-center rounded border mr-1 ${
                                       isSelected
-                                        ? "bg-blue-600 border-blue-600 text-white"
-                                        : "border-blue-300"
+                                        ? "bg-primary border-primary text-primary-foreground"
+                                        : "border-input"
                                     }`}
                                   >
                                     {isSelected && (
@@ -1182,11 +1191,11 @@ export default function ReportPage() {
                                     )}
                                   </div>
                                   <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2 font-medium text-blue-900 truncate">
+                                    <div className="flex items-center gap-2 font-medium text-foreground truncate">
                                       <HospitalColorDot hospcode={h.id} />
                                       <span className="truncate">{h.name}</span>
                                     </div>
-                                    <div className="flex justify-between gap-2 text-xs text-blue-600">
+                                    <div className="flex justify-between gap-2 text-xs text-muted-foreground">
                                       <span>รหัส: {h.id}</span>
                                       <span className="truncate">
                                         {h.district ? `อ.${h.district} ` : ""}
@@ -1207,9 +1216,9 @@ export default function ReportPage() {
                 </Popover>
               </div>
             </div>
-            <div className="mt-5 pt-4 border-t border-blue-100">
+            <div className="mt-5 pt-4 border-t border-border/60">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-blue-900 mr-1">
+                <span className="text-xs font-medium text-muted-foreground mr-1">
                   ตัวกรองที่ใช้งานอยู่
                   {activeFilters.length > 0
                     ? ` (${activeFilters.length} รายการ):`
@@ -1220,9 +1229,9 @@ export default function ReportPage() {
                     <Badge
                       key={filter.key}
                       variant="secondary"
-                      className="flex items-center gap-1.5 px-2.5 py-1 bg-blue-100 text-blue-900 border border-blue-200"
+                      className="flex items-center gap-1.5 px-2.5 py-1 bg-sky-50 dark:bg-sky-950/60 text-sky-900 dark:text-sky-100 border border-sky-200/80 dark:border-sky-800/70"
                     >
-                      <span className="text-blue-700 font-medium">
+                      <span className="text-sky-700 dark:text-sky-300 font-medium">
                         {filter.label}:
                       </span>
                       <span className="truncate max-w-xs">{filter.value}</span>
@@ -1230,14 +1239,14 @@ export default function ReportPage() {
                         type="button"
                         onClick={filter.onRemove}
                         aria-label={`ลบตัวกรอง ${filter.label}`}
-                        className="ml-0.5 text-blue-600 hover:text-blue-900 rounded-full p-0.5 hover:bg-blue-200/70 transition-colors"
+                        className="ml-0.5 text-sky-700 dark:text-sky-300 hover:text-foreground rounded-full p-0.5 hover:bg-sky-200/60 dark:hover:bg-sky-800/60 transition-colors"
                       >
                         <X className="w-3 h-3" />
                       </button>
                     </Badge>
                   ))
                 ) : (
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-muted-foreground">
                     แสดงข้อมูลทั้งหมดทุกปี (ไม่ได้เลือกตัวกรอง)
                   </span>
                 )}
@@ -1247,14 +1256,14 @@ export default function ReportPage() {
         </Card>
 
         {/* Section: Overall Trends Chart */}
-        <Card className="border-0 shadow-lg">
-          <CardHeader>
+        <Card className="border border-border/80 bg-card shadow-xs">
+          <CardHeader className="border-b border-border/60 pb-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <CardTitle className="text-blue-900">
+                <CardTitle className="text-foreground text-base font-semibold">
                   แนวโน้มผู้ป่วยรวมตามช่วงเวลา
                 </CardTitle>
-                <CardDescription className="text-blue-700 mt-1">
+                <CardDescription className="text-muted-foreground mt-1">
                   กราฟเส้นแสดงจำนวนผู้ป่วยรวม
                   {trendsView === "daily"
                     ? "รายวัน"
@@ -1263,50 +1272,53 @@ export default function ReportPage() {
                       : "รายเดือน"}
                 </CardDescription>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="inline-flex items-center rounded-lg bg-muted p-1 gap-1">
                 <Button
                   size="sm"
-                  variant={trendsView === "daily" ? "default" : "outline"}
+                  variant={trendsView === "daily" ? "default" : "ghost"}
                   onClick={() => setTrendsView("daily")}
+                  className="h-7 px-3 text-xs"
                 >
                   รายวัน
                 </Button>
                 <Button
                   size="sm"
-                  variant={trendsView === "weekly" ? "default" : "outline"}
+                  variant={trendsView === "weekly" ? "default" : "ghost"}
                   onClick={() => setTrendsView("weekly")}
+                  className="h-7 px-3 text-xs"
                 >
                   รายสัปดาห์
                 </Button>
                 <Button
                   size="sm"
-                  variant={trendsView === "monthly" ? "default" : "outline"}
+                  variant={trendsView === "monthly" ? "default" : "ghost"}
                   onClick={() => setTrendsView("monthly")}
+                  className="h-7 px-3 text-xs"
                 >
                   รายเดือน
                 </Button>
               </div>
             </div>
           </CardHeader>
-          <CardContent className="h-[360px] pt-4">
+          <CardContent className="h-[360px] pt-5">
             <TrendsChart data={trendsData} loading={loading.dashboard} />
           </CardContent>
         </Card>
 
         {/* Section: Weekly Breakdown Charts (PDF Page 4 Requirement #3) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card className="border-0 shadow-lg">
-            <CardHeader>
-              <CardTitle className="text-blue-900">
+          <Card className="border border-border/80 bg-card shadow-xs">
+            <CardHeader className="border-b border-border/60 pb-4">
+              <CardTitle className="text-foreground text-base font-semibold">
                 แนวโน้มผู้ป่วยรายสัปดาห์ แยกรายโรงพยาบาล
               </CardTitle>
-              <CardDescription className="text-blue-700">
+              <CardDescription className="text-muted-foreground">
                 รวมข้อมูลเป็นรายสัปดาห์ แยกตามสถานพยาบาลเฝ้าระวังทั้ง{" "}
                 {SURVEILLANCE_HOSPITAL_COUNT} แห่ง
                 (คลิกชื่อ รพ. บนกราฟเพื่อเปิด/ปิดเส้น)
               </CardDescription>
             </CardHeader>
-            <CardContent className="h-[380px] pt-2">
+            <CardContent className="h-[380px] pt-4">
               <TrendsChart
                 multiSeries={weeklyByHospital}
                 colorMap={HOSPITAL_COLOR_MAP}
@@ -1315,17 +1327,17 @@ export default function ReportPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-0 shadow-lg">
-            <CardHeader>
-              <CardTitle className="text-blue-900">
+          <Card className="border border-border/80 bg-card shadow-xs">
+            <CardHeader className="border-b border-border/60 pb-4">
+              <CardTitle className="text-foreground text-base font-semibold">
                 แนวโน้มผู้ป่วยรายสัปดาห์ แยกรายกลุ่มโรค
               </CardTitle>
-              <CardDescription className="text-blue-700">
+              <CardDescription className="text-muted-foreground">
                 รวมข้อมูลเป็นรายสัปดาห์ แยกตามกลุ่มอาการและรหัสโรคที่เฝ้าระวัง
                 (คลิกชื่อกลุ่มเพื่อเปิด/ปิดเส้น)
               </CardDescription>
             </CardHeader>
-            <CardContent className="h-[380px] pt-2">
+            <CardContent className="h-[380px] pt-4">
               <TrendsChart
                 multiSeries={weeklyByGroup}
                 colorMap={DISEASE_GROUP_COLOR_MAP}
@@ -1340,13 +1352,13 @@ export default function ReportPage() {
           <Top5List
             title="จังหวัดที่พบผู้ป่วยสูงสุด"
             data={top5Data.topProvinces}
-            icon={<MapPin className="h-5 w-5 text-blue-600" />}
+            icon={<MapPin className="h-4 w-4" />}
             loading={loading.dashboard}
           />
           <Top5List
             title="โรงพยาบาลที่พบผู้ป่วยสูงสุด"
             data={top5Data.topHospitals}
-            icon={<Building className="h-5 w-5 text-blue-600" />}
+            icon={<Building className="h-4 w-4" />}
             loading={loading.dashboard}
             renderItemIcon={(name) => {
               const matched = hospitals.find((h) => h.name === name);
@@ -1358,7 +1370,7 @@ export default function ReportPage() {
           <Top5List
             title="กลุ่มอาการที่พบสูงสุด"
             data={top5Data.topGroups}
-            icon={<ListChecks className="h-5 w-5 text-blue-600" />}
+            icon={<ListChecks className="h-4 w-4" />}
             loading={loading.dashboard}
             renderItemIcon={(name) => (
               <DiseaseColorIcon color={getDiseaseGroupColor(name)} />
@@ -1367,12 +1379,12 @@ export default function ReportPage() {
         </div>
 
         {/* Section: 9 Surveillance Hospitals Summary */}
-        <Card className="border-0 shadow-lg">
-          <CardHeader className="bg-gradient-to-r from-blue-800 to-blue-600 rounded-t-lg">
+        <Card className="border border-border/80 bg-card shadow-sm overflow-hidden py-0 gap-0">
+          <CardHeader className="bg-gradient-to-r from-blue-800 to-blue-600 dark:from-slate-900 dark:to-slate-800/90 dark:border-b dark:border-slate-800 py-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <CardTitle className="text-cyan-50 flex items-center gap-2">
-                  <Hospital className="w-5 h-5" />
+                <CardTitle className="text-white text-base font-semibold flex items-center gap-2">
+                  <Hospital className="w-4 h-4" />
                   <span>
                     {selectedProvince ||
                     selectedDistrict ||
@@ -1381,56 +1393,57 @@ export default function ReportPage() {
                       : `สถานพยาบาลที่เฝ้าระวังทั้ง ${SURVEILLANCE_HOSPITAL_COUNT} แห่ง`}
                   </span>
                 </CardTitle>
-                <CardDescription className="text-blue-200 mt-1">
+                <CardDescription className="text-blue-100 dark:text-slate-400 mt-1">
                   แสดงจำนวนผู้ป่วยรวมของโรงพยาบาลเฝ้าระวังใน
                   {SURVEILLANCE_PROVINCES.map(
                     (p) => `จังหวัด${p.name} (${p.hospitalCount} แห่ง)`,
                   ).join(" และ ")}{" "}
-                  —
-                  คลิกแถวเพื่อดูรายละเอียดแยกตามอาการโรค
+                  — คลิกแถวเพื่อดูรายละเอียดแยกตามอาการโรค
                 </CardDescription>
               </div>
               <Button
+                size="sm"
+                variant="outline"
                 onClick={handleExportHospitals}
                 disabled={loading.dashboard || hospitalSummary.length === 0}
-                className="bg-cyan-500 hover:bg-cyan-600 text-blue-900"
+                className="bg-white/15 hover:bg-white/25 text-white border-white/25 hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700"
               >
-                <Download className="w-4 h-4 mr-2" />
-                Export to CSV
+                <Download className="w-4 h-4 mr-1.5" />
+                Export CSV
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5 pb-6">
             {loading.dashboard ? (
               <div className="space-y-2">
                 {[...Array(SURVEILLANCE_HOSPITAL_COUNT)].map((_, i) => (
-                  <Skeleton key={i} className="h-9 w-full bg-blue-100" />
+                  <Skeleton key={i} className="h-9 w-full" />
                 ))}
               </div>
             ) : (
-              <div className="rounded-md border border-blue-200 overflow-x-auto">
-                <Table className="bg-white min-w-full">
-                  <TableHeader className="bg-blue-100/50">
+              <div className="rounded-lg border border-border/80 overflow-x-auto">
+                <Table className="bg-card min-w-full">
+                  <TableHeader className="bg-muted/40">
                     <TableRow>
-                      <TableHead className="text-blue-900 font-medium w-16 text-center">
+                      <TableHead className="text-muted-foreground font-medium w-16 text-center">
                         ลำดับ
                       </TableHead>
-                      <TableHead className="text-blue-900 font-medium">
+                      <TableHead className="text-muted-foreground font-medium">
                         จังหวัด
                       </TableHead>
-                      <TableHead className="text-blue-900 font-medium">
+                      <TableHead className="text-muted-foreground font-medium">
                         อำเภอ
                       </TableHead>
-                      <TableHead className="text-blue-900 font-medium">
+                      <TableHead className="text-muted-foreground font-medium">
                         โรงพยาบาล
                       </TableHead>
-                      <TableHead className="text-blue-900 font-medium">
+                      <TableHead className="text-muted-foreground font-medium">
                         รหัสสถานพยาบาล
                       </TableHead>
-                      <TableHead className="text-blue-900 font-medium text-right">
+                      <TableHead className="text-muted-foreground font-medium text-right">
                         จำนวนผู้ป่วย
                       </TableHead>
-                      <TableHead className="text-blue-900 font-medium text-center">
+                      <TableHead className="text-muted-foreground font-medium text-center">
                         รายละเอียด
                       </TableHead>
                     </TableRow>
@@ -1444,37 +1457,38 @@ export default function ReportPage() {
                             setShowAllHospitalIcd10(false);
                             setSelectedHospitalDetail(h);
                           }}
-                          className="hover:bg-blue-50/70 cursor-pointer"
+                          className="hover:bg-muted/40 cursor-pointer transition-colors"
                         >
-                          <TableCell className="text-center font-medium">
+                          <TableCell className="text-center font-medium text-muted-foreground tabular-nums">
                             {index + 1}
                           </TableCell>
                           <TableCell>{h.provname}</TableCell>
                           <TableCell>{h.district}</TableCell>
-                          <TableCell className="font-medium text-blue-900">
+                          <TableCell className="font-medium text-foreground">
                             <span className="inline-flex items-center gap-2">
                               <HospitalColorDot hospcode={h.hospcode} />
                               <span>{h.name}</span>
                             </span>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline">{h.hospcode}</Badge>
+                            <Badge variant="outline" className="font-mono text-xs">
+                              {h.hospcode}
+                            </Badge>
                           </TableCell>
-                          <TableCell className="text-right font-semibold text-blue-900">
+                          <TableCell className="text-right font-semibold text-foreground tabular-nums">
                             {h.totalCases.toLocaleString()}
                           </TableCell>
                           <TableCell className="text-center">
                             <Button
                               size="sm"
                               variant="outline"
-                              className="border-blue-300 text-blue-800 hover:bg-blue-100"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setShowAllHospitalIcd10(false);
                                 setSelectedHospitalDetail(h);
                               }}
                             >
-                              <Eye className="w-4 h-4 mr-1" />
+                              <Eye className="w-3.5 h-3.5 mr-1.5" />
                               ดูรายละเอียด
                             </Button>
                           </TableCell>
@@ -1484,7 +1498,7 @@ export default function ReportPage() {
                       <TableRow>
                         <TableCell
                           colSpan={7}
-                          className="h-20 text-center text-blue-600"
+                          className="h-20 text-center text-muted-foreground"
                         >
                           ไม่พบสถานพยาบาลตามตัวกรองที่เลือก
                         </TableCell>
@@ -1498,15 +1512,15 @@ export default function ReportPage() {
         </Card>
 
         {/* Section: PDF 31 ICD-10 Surveillance Summary (PDF Pages 1-2) */}
-        <Card className="border-0 shadow-lg">
-          <CardHeader className="bg-gradient-to-r from-blue-800 to-blue-600 rounded-t-lg">
+        <Card className="border border-border/80 bg-card shadow-sm overflow-hidden py-0 gap-0">
+          <CardHeader className="bg-gradient-to-r from-blue-800 to-blue-600 dark:from-slate-900 dark:to-slate-800/90 dark:border-b dark:border-slate-800 py-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <CardTitle className="text-cyan-50 flex items-center gap-2">
-                  <FileSpreadsheet className="w-5 h-5" />
+                <CardTitle className="text-white text-base font-semibold flex items-center gap-2">
+                  <FileSpreadsheet className="w-4 h-4" />
                   <span>สรุปตามตารางรหัส ICD-10 เฝ้าระวัง 31 รายการ</span>
                 </CardTitle>
-                <CardDescription className="text-blue-200 mt-1">
+                <CardDescription className="text-blue-100 dark:text-slate-400 mt-1">
                   พบข้อมูลในฐานข้อมูล {reportedIcd10Count} จากทั้งหมด 31
                   รายการตามตัวกรองที่เลือก — คลิกแถวเพื่อดูจำนวนผู้ป่วยแยกตาม
                   รพ.
@@ -1517,53 +1531,56 @@ export default function ReportPage() {
                   size="sm"
                   variant="secondary"
                   onClick={() => setShowAllIcd10((prev) => !prev)}
+                  className="bg-white text-blue-900 hover:bg-blue-50 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                 >
                   {showAllIcd10
                     ? "แสดงเฉพาะรหัสที่พบข้อมูล"
                     : "แสดงครบทั้ง 31 รายการ"}
                 </Button>
                 <Button
+                  size="sm"
+                  variant="outline"
                   onClick={handleExportIcd10}
                   disabled={loading.dashboard || icd10Summary.length === 0}
-                  className="bg-cyan-500 hover:bg-cyan-600 text-blue-900"
+                  className="bg-white/15 hover:bg-white/25 text-white border-white/25 hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700"
                 >
-                  <Download className="w-4 h-4 mr-2" />
-                  Export to CSV
+                  <Download className="w-4 h-4 mr-1.5" />
+                  Export CSV
                 </Button>
               </div>
             </div>
           </CardHeader>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5 pb-6">
             {loading.dashboard ? (
               <div className="space-y-2">
                 {[...Array(SURVEILLANCE_HOSPITAL_COUNT)].map((_, i) => (
-                  <Skeleton key={i} className="h-9 w-full bg-blue-100" />
+                  <Skeleton key={i} className="h-9 w-full" />
                 ))}
               </div>
             ) : (
-              <div className="rounded-md border border-blue-200 overflow-x-auto">
-                <Table className="bg-white min-w-full">
-                  <TableHeader className="bg-blue-100/50">
+              <div className="rounded-lg border border-border/80 overflow-x-auto">
+                <Table className="bg-card min-w-full">
+                  <TableHeader className="bg-muted/40">
                     <TableRow>
-                      <TableHead className="text-blue-900 font-medium w-16 text-center">
+                      <TableHead className="text-muted-foreground font-medium w-16 text-center">
                         ลำดับ
                       </TableHead>
-                      <TableHead className="text-blue-900 font-medium">
+                      <TableHead className="text-muted-foreground font-medium">
                         หมวดอาการ/โรค
                       </TableHead>
-                      <TableHead className="text-blue-900 font-medium">
+                      <TableHead className="text-muted-foreground font-medium">
                         อาการ/โรค
                       </TableHead>
-                      <TableHead className="text-blue-900 font-medium">
+                      <TableHead className="text-muted-foreground font-medium">
                         รหัส ICD-10 (แนวทาง)
                       </TableHead>
-                      <TableHead className="text-blue-900 font-medium">
+                      <TableHead className="text-muted-foreground font-medium">
                         รหัสที่พบใน DB
                       </TableHead>
-                      <TableHead className="text-blue-900 font-medium text-right">
+                      <TableHead className="text-muted-foreground font-medium text-right">
                         จำนวนผู้ป่วย
                       </TableHead>
-                      <TableHead className="text-blue-900 font-medium text-center">
+                      <TableHead className="text-muted-foreground font-medium text-center">
                         แยกตาม รพ.
                       </TableHead>
                     </TableRow>
@@ -1574,15 +1591,15 @@ export default function ReportPage() {
                         <TableRow
                           key={item.order}
                           onClick={() => setSelectedIcd10Detail(item)}
-                          className="hover:bg-blue-50/70 cursor-pointer"
+                          className="hover:bg-muted/40 cursor-pointer transition-colors"
                         >
-                          <TableCell className="text-center font-medium">
+                          <TableCell className="text-center font-medium text-muted-foreground tabular-nums">
                             {item.order}
                           </TableCell>
-                          <TableCell className="text-xs text-blue-700">
+                          <TableCell className="text-xs text-muted-foreground">
                             {item.category}
                           </TableCell>
-                          <TableCell className="text-blue-900">
+                          <TableCell className="text-foreground font-medium">
                             {item.name}
                           </TableCell>
                           <TableCell>
@@ -1591,32 +1608,33 @@ export default function ReportPage() {
                                 diagcode={item.icd10Label}
                                 group={item.category}
                               />
-                              <Badge variant="outline">{item.icd10Label}</Badge>
+                              <Badge variant="outline" className="font-mono text-xs">
+                                {item.icd10Label}
+                              </Badge>
                             </span>
                           </TableCell>
-                          <TableCell className="text-xs text-slate-600">
+                          <TableCell className="text-xs text-muted-foreground font-mono">
                             {item.matchedCodes.length > 0 ? (
                               item.matchedCodes.join(", ")
                             ) : (
-                              <span className="text-slate-400">
+                              <span className="text-muted-foreground/60 font-sans">
                                 ยังไม่มีข้อมูลจาก ETL
                               </span>
                             )}
                           </TableCell>
-                          <TableCell className="text-right font-semibold text-blue-900">
+                          <TableCell className="text-right font-semibold text-foreground tabular-nums">
                             {item.totalCases.toLocaleString()}
                           </TableCell>
                           <TableCell className="text-center">
                             <Button
                               size="sm"
                               variant="outline"
-                              className="border-blue-300 text-blue-800 hover:bg-blue-100"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedIcd10Detail(item);
                               }}
                             >
-                              <Eye className="w-4 h-4 mr-1" />
+                              <Eye className="w-3.5 h-3.5 mr-1.5" />
                               รายละเอียด
                             </Button>
                           </TableCell>
@@ -1626,7 +1644,7 @@ export default function ReportPage() {
                       <TableRow>
                         <TableCell
                           colSpan={7}
-                          className="text-center py-6 text-slate-500"
+                          className="text-center py-6 text-muted-foreground"
                         >
                           ไม่พบข้อมูลรหัส ICD-10 ตามเงื่อนไขที่เลือก
                         </TableCell>
@@ -1640,66 +1658,65 @@ export default function ReportPage() {
         </Card>
 
         {/* Section: Data Table */}
-        <Card className="border-0 shadow-lg">
-          <CardHeader className="bg-gradient-to-r from-blue-800 to-blue-600 rounded-t-lg">
+        <Card className="border border-border/80 bg-card shadow-sm overflow-hidden py-0 gap-0">
+          <CardHeader className="bg-gradient-to-r from-blue-800 to-blue-600 dark:from-slate-900 dark:to-slate-800/90 dark:border-b dark:border-slate-800 py-4">
             <div className="flex flex-wrap justify-between items-center gap-3">
               <div className="space-y-1">
-                <CardTitle className="text-cyan-50">
+                <CardTitle className="text-white text-base font-semibold">
                   ตารางข้อมูลรายวัน
                 </CardTitle>
-                <CardDescription className="text-blue-200">
+                <CardDescription className="text-blue-100 dark:text-slate-400">
                   {!loading.table &&
-                    `แสดง ${rawData.length} จากทั้งหมด ${totalCount.toLocaleString()} รายการ (ฐานข้อมูลสรุประดับจังหวัด/อำเภอ )`}
+                    `แสดง ${rawData.length} จากทั้งหมด ${totalCount.toLocaleString()} รายการ (ฐานข้อมูลสรุประดับจังหวัด/อำเภอ)`}
                 </CardDescription>
               </div>
               <Button
+                size="sm"
+                variant="outline"
                 onClick={handleExport}
                 disabled={loading.table || rawData.length === 0}
-                className="bg-cyan-500 hover:bg-cyan-600 text-blue-900"
+                className="bg-white/15 hover:bg-white/25 text-white border-white/25 hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700"
               >
-                <Download className="w-4 h-4 mr-2" />
-                Export to CSV
+                <Download className="w-4 h-4 mr-1.5" />
+                Export CSV
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5 pb-6">
             {loading.table ? (
               <div className="space-y-2">
                 {[...Array(10)].map((_, i) => (
-                  <Skeleton
-                    key={i}
-                    className="h-10 w-full rounded-md bg-blue-100"
-                  />
+                  <Skeleton key={i} className="h-10 w-full rounded-md" />
                 ))}
               </div>
             ) : rawData.length > 0 ? (
               <>
-                <div className="rounded-md border border-blue-200 overflow-x-auto">
-                  <Table className="bg-white min-w-full">
-                    <TableHeader className="bg-blue-100/50">
+                <div className="rounded-lg border border-border/80 overflow-x-auto">
+                  <Table className="bg-card min-w-full">
+                    <TableHeader className="bg-muted/40">
                       <TableRow>
-                        <TableHead className="text-blue-900 font-medium">
+                        <TableHead className="text-muted-foreground font-medium">
                           วันที่
                         </TableHead>
-                        <TableHead className="text-blue-900 font-medium">
+                        <TableHead className="text-muted-foreground font-medium">
                           รหัส รพ.
                         </TableHead>
-                        <TableHead className="text-blue-900 font-medium">
+                        <TableHead className="text-muted-foreground font-medium">
                           ชื่อ รพ.
                         </TableHead>
-                        <TableHead className="text-blue-900 font-medium">
+                        <TableHead className="text-muted-foreground font-medium">
                           จังหวัด
                         </TableHead>
-                        <TableHead className="text-blue-900 font-medium">
+                        <TableHead className="text-muted-foreground font-medium">
                           อำเภอ
                         </TableHead>
-                        <TableHead className="text-blue-900 font-medium">
+                        <TableHead className="text-muted-foreground font-medium">
                           รหัสโรค
                         </TableHead>
-                        <TableHead className="text-blue-900 font-medium">
+                        <TableHead className="text-muted-foreground font-medium">
                           กลุ่มอาการ
                         </TableHead>
-                        <TableHead className="text-blue-900 font-medium text-right">
+                        <TableHead className="text-muted-foreground font-medium text-right">
                           จำนวน
                         </TableHead>
                       </TableRow>
@@ -1708,13 +1725,15 @@ export default function ReportPage() {
                       {rawData.map((row, index) => (
                         <TableRow
                           key={`${row.hospcode}-${row.date_serv}-${row.diagcode}-${index}`}
-                          className="hover:bg-blue-50/50"
+                          className="hover:bg-muted/40 transition-colors"
                         >
-                          <TableCell className="whitespace-nowrap">
+                          <TableCell className="whitespace-nowrap text-muted-foreground">
                             {formatDateServ(row.date_serv)}
                           </TableCell>
-                          <TableCell>{row.hospcode}</TableCell>
-                          <TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {row.hospcode}
+                          </TableCell>
+                          <TableCell className="font-medium text-foreground">
                             <span className="inline-flex items-center gap-2">
                               <HospitalColorDot hospcode={row.hospcode} />
                               <span>{row.hosname}</span>
@@ -1723,7 +1742,7 @@ export default function ReportPage() {
                           <TableCell>{row.provname}</TableCell>
                           <TableCell>{row.dist_name_th}</TableCell>
                           <TableCell>
-                            <span className="inline-flex items-center gap-1.5 font-medium text-blue-900">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-foreground">
                               <DiseaseColorIcon
                                 diagcode={row.diagcode}
                                 group={row.groupname}
@@ -1731,8 +1750,10 @@ export default function ReportPage() {
                               <span>{row.diagcode}</span>
                             </span>
                           </TableCell>
-                          <TableCell>{row.groupname}</TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-muted-foreground">
+                            {row.groupname}
+                          </TableCell>
+                          <TableCell className="text-right font-semibold text-foreground tabular-nums">
                             {row.total_count}
                           </TableCell>
                         </TableRow>
@@ -1741,7 +1762,7 @@ export default function ReportPage() {
                   </Table>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
-                  <div className="flex flex-wrap items-center gap-4 text-sm text-blue-800">
+                  <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
                     <div className="flex items-center gap-2">
                       <span>แสดง</span>
                       <Select
@@ -1752,7 +1773,7 @@ export default function ReportPage() {
                         }}
                         disabled={loading.table}
                       >
-                        <SelectTrigger className="w-[84px] h-9 border-blue-300 text-blue-900">
+                        <SelectTrigger className="w-[84px] h-9 border-input bg-background text-foreground">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1773,7 +1794,7 @@ export default function ReportPage() {
                         onValueChange={(val) => setCurrentPage(Number(val))}
                         disabled={loading.table}
                       >
-                        <SelectTrigger className="w-[96px] h-9 border-blue-300 text-blue-900">
+                        <SelectTrigger className="w-[96px] h-9 border-input bg-background text-foreground">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent className="max-h-[260px]">
@@ -1793,6 +1814,7 @@ export default function ReportPage() {
                   <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
+                      size="sm"
                       onClick={() =>
                         setCurrentPage((prev) => Math.max(prev - 1, 1))
                       }
@@ -1802,6 +1824,7 @@ export default function ReportPage() {
                     </Button>
                     <Button
                       variant="outline"
+                      size="sm"
                       onClick={() =>
                         setCurrentPage((prev) => Math.min(prev + 1, totalPages))
                       }
@@ -1813,12 +1836,12 @@ export default function ReportPage() {
                 </div>
               </>
             ) : (
-              <div className="flex flex-col items-center justify-center py-12 text-center bg-blue-50/50 rounded-lg">
-                <Search className="w-12 h-12 text-blue-400 mb-4" />
-                <h3 className="text-lg font-medium text-blue-900">
+              <div className="flex flex-col items-center justify-center py-12 text-center bg-muted/30 rounded-xl border border-dashed border-border">
+                <Search className="w-10 h-10 text-muted-foreground/60 mb-3" />
+                <h3 className="text-base font-medium text-foreground">
                   ไม่พบข้อมูล
                 </h3>
-                <p className="text-blue-600 mt-2">
+                <p className="text-sm text-muted-foreground mt-1">
                   ลองเปลี่ยนเงื่อนไขการค้นหาของคุณ
                 </p>
               </div>
@@ -1834,13 +1857,13 @@ export default function ReportPage() {
           if (!open) setSelectedHospitalDetail(null);
         }}
       >
-        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto bg-card border-border">
           {selectedHospitalDetail && (
             <>
               <DialogHeader>
                 <div className="flex flex-wrap items-start justify-between gap-3 pr-6">
                   <div>
-                    <DialogTitle className="text-blue-900 text-lg flex items-center gap-2">
+                    <DialogTitle className="text-foreground text-lg flex items-center gap-2">
                       <HospitalColorDot
                         hospcode={selectedHospitalDetail.hospcode}
                       />
@@ -1849,10 +1872,10 @@ export default function ReportPage() {
                         {selectedHospitalDetail.hospcode})
                       </span>
                     </DialogTitle>
-                    <DialogDescription className="mt-1">
+                    <DialogDescription className="mt-1 text-muted-foreground">
                       อ.{selectedHospitalDetail.district} จ.
                       {selectedHospitalDetail.provname} • ผู้ป่วยรวม{" "}
-                      <strong className="text-blue-900">
+                      <strong className="text-foreground">
                         {selectedHospitalDetail.totalCases.toLocaleString()}
                       </strong>{" "}
                       ราย
@@ -1860,13 +1883,13 @@ export default function ReportPage() {
                   </div>
                   <Button
                     size="sm"
+                    variant="outline"
                     onClick={() =>
                       handleExportHospitalDetail(selectedHospitalDetail)
                     }
-                    className="bg-cyan-500 hover:bg-cyan-600 text-blue-900"
                   >
-                    <Download className="w-4 h-4 mr-2" />
-                    Export to CSV
+                    <Download className="w-4 h-4 mr-1.5" />
+                    Export CSV
                   </Button>
                 </div>
               </DialogHeader>
@@ -1874,20 +1897,20 @@ export default function ReportPage() {
               <div className="space-y-6 mt-2">
                 {/* Summary by Group */}
                 <div>
-                  <h4 className="text-sm font-semibold text-blue-900 mb-2">
+                  <h4 className="text-sm font-semibold text-foreground mb-2">
                     สรุปจำนวนผู้ป่วยแยกตามกลุ่มอาการ/โรค
                   </h4>
-                  <div className="rounded-md border border-blue-200 overflow-x-auto">
+                  <div className="rounded-lg border border-border/80 overflow-x-auto">
                     <Table>
-                      <TableHeader className="bg-blue-50">
+                      <TableHeader className="bg-muted/40">
                         <TableRow>
-                          <TableHead className="text-blue-900">
+                          <TableHead className="text-muted-foreground">
                             กลุ่มอาการ/โรค
                           </TableHead>
-                          <TableHead className="text-blue-900 text-right">
+                          <TableHead className="text-muted-foreground text-right">
                             จำนวนผู้ป่วย
                           </TableHead>
-                          <TableHead className="text-blue-900 text-right">
+                          <TableHead className="text-muted-foreground text-right">
                             สัดส่วน (%)
                           </TableHead>
                         </TableRow>
@@ -1906,13 +1929,13 @@ export default function ReportPage() {
                             );
                             return (
                               <TableRow key={g.groupname}>
-                                <TableCell className="text-blue-900">
+                                <TableCell className="text-foreground font-medium">
                                   <span className="inline-flex items-center gap-2">
                                     <DiseaseColorIcon color={groupColor} />
                                     <span>{g.groupname}</span>
                                   </span>
                                 </TableCell>
-                                <TableCell className="text-right font-semibold text-blue-900">
+                                <TableCell className="text-right font-semibold text-foreground tabular-nums">
                                   {g.totalCases.toLocaleString()}
                                 </TableCell>
                                 <TableCell className="text-right">
@@ -1928,7 +1951,7 @@ export default function ReportPage() {
                           <TableRow>
                             <TableCell
                               colSpan={3}
-                              className="text-center py-4 text-slate-500"
+                              className="text-center py-4 text-muted-foreground"
                             >
                               ไม่มีข้อมูลผู้ป่วยตามตัวกรองที่เลือก
                             </TableCell>
@@ -1942,7 +1965,7 @@ export default function ReportPage() {
                 {/* Breakdown by 31 ICD-10 items */}
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <h4 className="text-sm font-semibold text-blue-900">
+                    <h4 className="text-sm font-semibold text-foreground">
                       รายละเอียดแยกตามอาการโรค (ตารางรหัส ICD-10 เฝ้าระวัง 31
                       รายการ)
                     </h4>
@@ -1956,26 +1979,26 @@ export default function ReportPage() {
                         : "แสดงครบทั้ง 31 รายการ"}
                     </Button>
                   </div>
-                  <div className="rounded-md border border-blue-200 overflow-x-auto">
+                  <div className="rounded-lg border border-border/80 overflow-x-auto">
                     <Table>
-                      <TableHeader className="bg-blue-50">
+                      <TableHeader className="bg-muted/40">
                         <TableRow>
-                          <TableHead className="text-blue-900 w-14 text-center">
+                          <TableHead className="text-muted-foreground w-14 text-center">
                             ลำดับ
                           </TableHead>
-                          <TableHead className="text-blue-900">
+                          <TableHead className="text-muted-foreground">
                             หมวดอาการ/โรค
                           </TableHead>
-                          <TableHead className="text-blue-900">
+                          <TableHead className="text-muted-foreground">
                             อาการ/โรค
                           </TableHead>
-                          <TableHead className="text-blue-900">
+                          <TableHead className="text-muted-foreground">
                             รหัส ICD-10
                           </TableHead>
-                          <TableHead className="text-blue-900">
+                          <TableHead className="text-muted-foreground">
                             รหัสใน DB
                           </TableHead>
-                          <TableHead className="text-blue-900 text-right">
+                          <TableHead className="text-muted-foreground text-right">
                             จำนวนผู้ป่วย
                           </TableHead>
                         </TableRow>
@@ -1988,13 +2011,13 @@ export default function ReportPage() {
                             )
                         ).map((item) => (
                           <TableRow key={item.order}>
-                            <TableCell className="text-center">
+                            <TableCell className="text-center text-muted-foreground tabular-nums">
                               {item.order}
                             </TableCell>
-                            <TableCell className="text-xs text-blue-700">
+                            <TableCell className="text-xs text-muted-foreground">
                               {item.category}
                             </TableCell>
-                            <TableCell className="text-blue-900">
+                            <TableCell className="text-foreground font-medium">
                               {item.name}
                             </TableCell>
                             <TableCell>
@@ -2003,17 +2026,20 @@ export default function ReportPage() {
                                   diagcode={item.icd10Label}
                                   group={item.category}
                                 />
-                                <Badge variant="outline">
+                                <Badge
+                                  variant="outline"
+                                  className="font-mono text-xs"
+                                >
                                   {item.icd10Label}
                                 </Badge>
                               </span>
                             </TableCell>
-                            <TableCell className="text-xs text-slate-600">
+                            <TableCell className="text-xs text-muted-foreground font-mono">
                               {item.matchedCodes.length > 0
                                 ? item.matchedCodes.join(", ")
                                 : "-"}
                             </TableCell>
-                            <TableCell className="text-right font-semibold text-blue-900">
+                            <TableCell className="text-right font-semibold text-foreground tabular-nums">
                               {item.totalCases.toLocaleString()}
                             </TableCell>
                           </TableRow>
@@ -2025,7 +2051,7 @@ export default function ReportPage() {
                             <TableRow>
                               <TableCell
                                 colSpan={6}
-                                className="text-center py-4 text-slate-500"
+                                className="text-center py-4 text-muted-foreground"
                               >
                                 ไม่พบข้อมูลตามตัวกรองที่เลือก
                               </TableCell>
@@ -2048,13 +2074,13 @@ export default function ReportPage() {
           if (!open) setSelectedIcd10Detail(null);
         }}
       >
-        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto bg-card border-border">
           {selectedIcd10Detail && (
             <>
               <DialogHeader>
                 <div className="flex flex-wrap items-start justify-between gap-3 pr-6">
                   <div>
-                    <DialogTitle className="text-blue-900 text-lg flex items-center gap-2">
+                    <DialogTitle className="text-foreground text-lg flex items-center gap-2">
                       <DiseaseColorIcon
                         diagcode={selectedIcd10Detail.icd10Label}
                         group={selectedIcd10Detail.category}
@@ -2065,9 +2091,9 @@ export default function ReportPage() {
                         {selectedIcd10Detail.icd10Label})
                       </span>
                     </DialogTitle>
-                    <DialogDescription className="mt-1">
+                    <DialogDescription className="mt-1 text-muted-foreground">
                       หมวด: {selectedIcd10Detail.category} • ผู้ป่วยรวม{" "}
-                      <strong className="text-blue-900">
+                      <strong className="text-foreground">
                         {selectedIcd10Detail.totalCases.toLocaleString()}
                       </strong>{" "}
                       ราย
@@ -2077,31 +2103,41 @@ export default function ReportPage() {
                   </div>
                   <Button
                     size="sm"
+                    variant="outline"
                     onClick={() => handleExportIcd10Detail(selectedIcd10Detail)}
-                    className="bg-cyan-500 hover:bg-cyan-600 text-blue-900"
                   >
-                    <Download className="w-4 h-4 mr-2" />
-                    Export to CSV
+                    <Download className="w-4 h-4 mr-1.5" />
+                    Export CSV
                   </Button>
                 </div>
               </DialogHeader>
 
-              <div className="rounded-md border border-blue-200 overflow-x-auto mt-2">
+              <div className="rounded-lg border border-border/80 overflow-x-auto mt-2">
                 <Table>
-                  <TableHeader className="bg-blue-50">
+                  <TableHeader className="bg-muted/40">
                     <TableRow>
-                      <TableHead className="text-blue-900 w-14 text-center">
+                      <TableHead className="text-muted-foreground w-14 text-center">
                         ลำดับ
                       </TableHead>
-                      <TableHead className="text-blue-900">จังหวัด</TableHead>
-                      <TableHead className="text-blue-900">อำเภอ</TableHead>
-                      <TableHead className="text-blue-900">โรงพยาบาล</TableHead>
-                      <TableHead className="text-blue-900">รหัส รพ.</TableHead>
-                      <TableHead className="text-blue-900">รหัสใน DB</TableHead>
-                      <TableHead className="text-blue-900 text-right">
+                      <TableHead className="text-muted-foreground">
+                        จังหวัด
+                      </TableHead>
+                      <TableHead className="text-muted-foreground">
+                        อำเภอ
+                      </TableHead>
+                      <TableHead className="text-muted-foreground">
+                        โรงพยาบาล
+                      </TableHead>
+                      <TableHead className="text-muted-foreground">
+                        รหัส รพ.
+                      </TableHead>
+                      <TableHead className="text-muted-foreground">
+                        รหัสใน DB
+                      </TableHead>
+                      <TableHead className="text-muted-foreground text-right">
                         จำนวนผู้ป่วย
                       </TableHead>
-                      <TableHead className="text-blue-900 text-right">
+                      <TableHead className="text-muted-foreground text-right">
                         สัดส่วน (%)
                       </TableHead>
                     </TableRow>
@@ -2116,26 +2152,28 @@ export default function ReportPage() {
                       const hospColor = getHospitalColor(bh.hospcode);
                       return (
                         <TableRow key={bh.hospcode}>
-                          <TableCell className="text-center">
+                          <TableCell className="text-center text-muted-foreground tabular-nums">
                             {idx + 1}
                           </TableCell>
                           <TableCell>{bh.provname}</TableCell>
                           <TableCell>{bh.district}</TableCell>
-                          <TableCell className="font-medium text-blue-900">
+                          <TableCell className="font-medium text-foreground">
                             <span className="inline-flex items-center gap-2">
                               <HospitalColorDot hospcode={bh.hospcode} />
                               <span>{bh.name}</span>
                             </span>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline">{bh.hospcode}</Badge>
+                            <Badge variant="outline" className="font-mono text-xs">
+                              {bh.hospcode}
+                            </Badge>
                           </TableCell>
-                          <TableCell className="text-xs text-slate-600">
+                          <TableCell className="text-xs text-muted-foreground font-mono">
                             {bh.matchedCodes.length > 0
                               ? bh.matchedCodes.join(", ")
                               : "-"}
                           </TableCell>
-                          <TableCell className="text-right font-semibold text-blue-900">
+                          <TableCell className="text-right font-semibold text-foreground tabular-nums">
                             {bh.totalCases.toLocaleString()}
                           </TableCell>
                           <TableCell className="text-right">

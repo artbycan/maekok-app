@@ -2,6 +2,7 @@
 'use client'
 
 import { Skeleton } from '@/components/ui/skeleton';
+import { useTheme } from '@/components/ThemeProvider';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -66,9 +67,17 @@ const SERIES_COLORS = [
 ];
 
 const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, colorMap, loading }) => {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const isMulti = Boolean(multiSeries);
   const pointCount = isMulti ? (multiSeries?.labels.length ?? 0) : data.length;
   const isSparse = pointCount > 0 && pointCount <= 15;
+
+  const textColor = isDark ? '#cbd5e1' : '#334155';
+  const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.22)';
+  const pointBorderColor = isDark ? '#0f172a' : '#ffffff';
+  const singleLineColor = isDark ? '#38bdf8' : '#0284c7';
+  const singleFillColor = isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(2, 132, 199, 0.08)';
 
   const chartData = isMulti && multiSeries
     ? {
@@ -79,10 +88,10 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, color
             label: s.label,
             data: s.data,
             borderColor: color,
-            backgroundColor: `${color}1a`,
+            backgroundColor: `${color}22`,
             borderWidth: 2,
             pointBackgroundColor: color,
-            pointBorderColor: '#ffffff',
+            pointBorderColor,
             pointBorderWidth: 1,
             pointRadius: isSparse ? 4 : 2,
             pointHoverRadius: 6,
@@ -97,15 +106,15 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, color
           {
             label: 'จำนวนผู้ป่วย',
             data: data.map(item => item["จำนวนผู้ป่วย"]),
-            borderColor: '#0369a1',
-            backgroundColor: 'rgba(3, 105, 161, 0.1)',
-            borderWidth: 3,
-            pointBackgroundColor: '#0369a1',
-            pointBorderColor: '#ffffff',
+            borderColor: singleLineColor,
+            backgroundColor: singleFillColor,
+            borderWidth: 2.5,
+            pointBackgroundColor: singleLineColor,
+            pointBorderColor,
             pointBorderWidth: 2,
             pointRadius: isSparse ? 5 : 3,
             pointHoverRadius: 7,
-            tension: 0.4,
+            tension: 0.35,
             fill: true,
           },
         ],
@@ -120,17 +129,17 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, color
         labels: {
           usePointStyle: true,
           padding: 14,
-          color: '#0c4a6e',
+          color: textColor,
           font: { size: 12 },
         },
       },
       tooltip: {
-        backgroundColor: 'rgba(255, 255, 255, 0.95)',
-        titleColor: '#0c4a6e',
-        bodyColor: '#0c4a6e',
-        borderColor: '#38bdf8',
+        backgroundColor: isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.96)',
+        titleColor: isDark ? '#f1f5f9' : '#0f172a',
+        bodyColor: isDark ? '#e2e8f0' : '#334155',
+        borderColor: isDark ? '#334155' : '#cbd5e1',
         borderWidth: 1,
-        cornerRadius: 8,
+        cornerRadius: 10,
         displayColors: true,
         padding: 12,
       },
@@ -141,7 +150,7 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, color
     scales: {
       x: {
         ticks: {
-          color: '#0c4a6e',
+          color: textColor,
           font: { size: 11 },
           maxRotation: 45,
           minRotation: 0,
@@ -149,7 +158,7 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, color
           maxTicksLimit: 18,
         },
         grid: {
-          color: '#e0f2fe',
+          color: gridColor,
         },
         border: {
           display: false,
@@ -160,11 +169,11 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, color
         grace: '20%',
         ticks: {
           precision: 0,
-          color: '#0c4a6e',
+          color: textColor,
           font: { size: 12 },
         },
         grid: {
-          color: '#e0f2fe',
+          color: gridColor,
         },
         border: {
           display: false,
@@ -178,7 +187,7 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, color
   };
 
   if (loading) {
-    return <Skeleton className="h-full w-full" />;
+    return <Skeleton className="h-full w-full rounded-lg" />;
   }
 
   const hasData = isMulti
@@ -187,10 +196,10 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, color
 
   if (!hasData) {
     return (
-      <div className="flex items-center justify-center h-full text-blue-600">
+      <div className="flex items-center justify-center h-full text-muted-foreground">
         <div className="text-center">
-          <div className="text-lg font-medium">ไม่มีข้อมูลสำหรับแสดงกราฟ</div>
-          <div className="text-sm mt-2">ลองเปลี่ยนเงื่อนไขการค้นหา</div>
+          <div className="text-base font-medium text-foreground">ไม่มีข้อมูลสำหรับแสดงกราฟ</div>
+          <div className="text-sm mt-1">ลองเปลี่ยนเงื่อนไขการค้นหา</div>
         </div>
       </div>
     );
