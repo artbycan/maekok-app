@@ -1,6 +1,9 @@
 // components/TrendsChart.tsx
 'use client'
 
+import React, { useRef } from 'react';
+import { ImageDown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTheme } from '@/components/ThemeProvider';
 import {
@@ -51,6 +54,9 @@ interface TrendsChartProps {
   multiSeries?: MultiSeriesTrendData | null;
   colorMap?: Record<string, string>;
   loading: boolean;
+  exportFilename?: string;
+  exportTitle?: string;
+  chartId?: string;
 }
 
 const SERIES_COLORS = [
@@ -66,9 +72,56 @@ const SERIES_COLORS = [
   '#ea580c',
 ];
 
-const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, colorMap, loading }) => {
+const TrendsChart: React.FC<TrendsChartProps> = ({
+  data = [],
+  multiSeries,
+  colorMap,
+  loading,
+  exportFilename = 'maekok-chart',
+  exportTitle,
+  chartId,
+}) => {
+  const chartRef = useRef<ChartJS<'line'> | null>(null);
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+
+  const handleExportImage = (format: 'png' | 'jpeg') => {
+    const sourceCanvas = chartRef.current?.canvas;
+    if (!sourceCanvas) return;
+
+    const pad = 24;
+    const titleHeight = exportTitle ? 36 : 0;
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = sourceCanvas.width + pad * 2;
+    exportCanvas.height = sourceCanvas.height + pad * 2 + titleHeight;
+
+    const ctx = exportCanvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.fillStyle = isDark ? '#0f172a' : '#ffffff';
+    ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+
+    if (exportTitle) {
+      ctx.fillStyle = isDark ? '#f1f5f9' : '#0f172a';
+      ctx.font = '600 18px sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(exportTitle, pad, pad + titleHeight / 2 - 4);
+    }
+
+    ctx.drawImage(sourceCanvas, pad, pad + titleHeight);
+
+    const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+    const ext = format === 'jpeg' ? 'jpg' : 'png';
+    const dateStamp = new Date().toISOString().split('T')[0];
+    const dataUrl = exportCanvas.toDataURL(mime, 0.95);
+
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = `${exportFilename}_${dateStamp}.${ext}`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
   const isMulti = Boolean(multiSeries);
   const pointCount = isMulti ? (multiSeries?.labels.length ?? 0) : data.length;
   const isSparse = pointCount > 0 && pointCount <= 15;
@@ -206,8 +259,32 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data = [], multiSeries, color
   }
 
   return (
-    <div className="h-full w-full">
-      <Line data={chartData} options={options} />
+    <div className="flex flex-col h-full w-full">
+      <div className="flex justify-end gap-1.5 mb-2 shrink-0">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => handleExportImage('png')}
+          className="h-7 px-2.5 text-xs gap-1"
+        >
+          <ImageDown className="h-3.5 w-3.5" />
+          PNG
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => handleExportImage('jpeg')}
+          className="h-7 px-2.5 text-xs gap-1"
+        >
+          <ImageDown className="h-3.5 w-3.5" />
+          JPG
+        </Button>
+      </div>
+      <div className="flex-1 min-h-0 w-full" data-chart-id={chartId}>
+        <Line ref={chartRef} data={chartData} options={options} />
+      </div>
     </div>
   );
 };

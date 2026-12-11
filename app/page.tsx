@@ -67,6 +67,8 @@ import {
   Info,
   Eye,
   Stethoscope,
+  FileText,
+  ImageDown,
 } from "lucide-react";
 import {
   Dialog,
@@ -79,7 +81,12 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { th } from "date-fns/locale";
-import { downloadCsv } from "@/lib/csv-export";
+import { downloadCsv, downloadXlsx } from "@/lib/csv-export";
+import {
+  exportOnePageImage,
+  exportOnePagePdf,
+  type OnePageExportPayload,
+} from "@/lib/onepage-export";
 import type { FilterData } from "@/app/api/filters/route";
 import type { MultiSeriesTrendData, TrendData } from "@/components/TrendsChart";
 import type {
@@ -92,7 +99,9 @@ import {
   getDiseaseGroupColor,
   getHospitalColor,
   getIcd10Color,
+  getIcd10Description,
   HOSPITAL_COLOR_MAP,
+  matchPdfIcd10Item,
   PDF_ICD10_ITEMS,
   SURVEILLANCE_DEFAULT_START_DATE,
   SURVEILLANCE_HOSPITAL_COUNT,
@@ -555,7 +564,21 @@ export default function ReportPage() {
     fetchData(currentPage, params);
   }, [buildParams, currentPage, fetchData]);
 
-  const handleExport = async () => {
+  const exportTable = (
+    rows: Record<string, string | number>[],
+    columns: string[],
+    baseFilename: string,
+    exportFormat: "csv" | "xlsx",
+    sheetName: string,
+  ) => {
+    if (exportFormat === "xlsx") {
+      downloadXlsx(rows, columns, `${baseFilename}.xlsx`, sheetName);
+    } else {
+      downloadCsv(rows, columns, `${baseFilename}.csv`);
+    }
+  };
+
+  const handleExport = async (exportFormat: "csv" | "xlsx" = "csv") => {
     try {
       const params = buildParams();
       params.append("export", "true");
@@ -563,17 +586,22 @@ export default function ReportPage() {
         `/api/raw-data?${params.toString()}`,
       );
 
-      downloadCsv(
-        res.data.data.map((row) => ({
-          date_serv: row.date_serv,
-          hospcode: row.hospcode,
-          hosname: row.hosname || "",
-          provname: row.provname || "",
-          dist_name_th: row.dist_name_th || "",
-          diagcode: row.diagcode,
-          groupname: row.groupname || "",
-          total_count: row.total_count,
-        })),
+      exportTable(
+        res.data.data.map((row) => {
+          const matched = matchPdfIcd10Item(row.diagcode);
+          return {
+            date_serv: row.date_serv,
+            hospcode: row.hospcode,
+            hosname: row.hosname || "",
+            provname: row.provname || "",
+            dist_name_th: row.dist_name_th || "",
+            diagcode: row.diagcode,
+            "รหัส ICD-10 (แนวทาง)": matched?.icd10Label || "",
+            "คำอธิบาย ICD-10": matched?.name || "",
+            groupname: row.groupname || "",
+            total_count: Number(row.total_count) || 0,
+          };
+        }),
         [
           "date_serv",
           "hospcode",
@@ -581,28 +609,39 @@ export default function ReportPage() {
           "provname",
           "dist_name_th",
           "diagcode",
+          "รหัส ICD-10 (แนวทาง)",
+          "คำอธิบาย ICD-10",
           "groupname",
           "total_count",
         ],
-        `maekok-raw-data_${format(new Date(), "yyyy-MM-dd")}.csv`,
+        `maekok-raw-data_${format(new Date(), "yyyy-MM-dd")}`,
+        exportFormat,
+        "RawData",
       );
     } catch (err) {
       console.error("Failed to export data:", err);
     }
   };
 
-  const handleExportHospitals = () => {
+  const handleExportHospitals = (exportFormat: "csv" | "xlsx" = "csv") => {
     if (hospitalSummary.length === 0) return;
-    const rows = hospitalSummary.map((h) => ({
-      ลำดับ: h.order,
-      จังหวัด: h.provname,
-      อำเภอ: h.district,
-      โรงพยาบาล: h.name,
-      รหัสสถานพยาบาล: h.hospcode,
-      จำนวนผู้ป่วย: h.totalCases,
-      กลุ่มอาการที่พบสูงสุด: h.byGroup[0]?.groupname || "-",
-    }));
-    downloadCsv(
+    const rows = hospitalSummary.map((h) => {
+      const topIcd = [...h.byIcd10]
+        .filter((i) => i.totalCases > 0)
+        .sort((a, b) => b.totalCases - a.totalCases)[0];
+      return {
+        ลำดับ: h.order,
+        จังหวัด: h.provname,
+        อำเภอ: h.district,
+        โรงพยาบาล: h.name,
+        รหัสสถานพยาบาล: h.hospcode,
+        จำนวนผู้ป่วย: h.totalCases,
+        กลุ่มอาการที่พบสูงสุด: h.byGroup[0]?.groupname || "-",
+        "รหัส ICD-10 ที่พบสูงสุด": topIcd?.icd10Label || "-",
+        "คำอธิบาย ICD-10 ที่พบสูงสุด": topIcd?.name || "-",
+      };
+    });
+    exportTable(
       rows,
       [
         "ลำดับ",
@@ -612,12 +651,19 @@ export default function ReportPage() {
         "รหัสสถานพยาบาล",
         "จำนวนผู้ป่วย",
         "กลุ่มอาการที่พบสูงสุด",
+        "รหัส ICD-10 ที่พบสูงสุด",
+        "คำอธิบาย ICD-10 ที่พบสูงสุด",
       ],
-      `maekok-hospitals-summary_${format(new Date(), "yyyy-MM-dd")}.csv`,
+      `maekok-hospitals-summary_${format(new Date(), "yyyy-MM-dd")}`,
+      exportFormat,
+      "Hospitals",
     );
   };
 
-  const handleExportHospitalDetail = (hospital: HospitalSummaryRow) => {
+  const handleExportHospitalDetail = (
+    hospital: HospitalSummaryRow,
+    exportFormat: "csv" | "xlsx" = "csv",
+  ) => {
     const rows = hospital.byIcd10.map((item) => ({
       รหัสสถานพยาบาล: hospital.hospcode,
       โรงพยาบาล: hospital.name,
@@ -625,12 +671,12 @@ export default function ReportPage() {
       อำเภอ: hospital.district,
       ลำดับ: item.order,
       "หมวดอาการ/โรค": item.category,
-      "อาการ/โรค": item.name,
+      "คำอธิบาย ICD-10 (อาการ/โรค)": item.name,
       "รหัส ICD-10 (แนวทาง)": item.icd10Label,
       "รหัสที่พบใน DB": item.matchedCodes.join(", "),
       จำนวนผู้ป่วย: item.totalCases,
     }));
-    downloadCsv(
+    exportTable(
       rows,
       [
         "รหัสสถานพยาบาล",
@@ -639,16 +685,18 @@ export default function ReportPage() {
         "อำเภอ",
         "ลำดับ",
         "หมวดอาการ/โรค",
-        "อาการ/โรค",
+        "คำอธิบาย ICD-10 (อาการ/โรค)",
         "รหัส ICD-10 (แนวทาง)",
         "รหัสที่พบใน DB",
         "จำนวนผู้ป่วย",
       ],
-      `maekok-hospital-${hospital.hospcode}_${format(new Date(), "yyyy-MM-dd")}.csv`,
+      `maekok-hospital-${hospital.hospcode}_${format(new Date(), "yyyy-MM-dd")}`,
+      exportFormat,
+      `Hosp_${hospital.hospcode}`,
     );
   };
 
-  const handleExportIcd10 = () => {
+  const handleExportIcd10 = (exportFormat: "csv" | "xlsx" = "csv") => {
     if (icd10Summary.length === 0) return;
     const hospitalCols = hospitalSummary.map(
       (h) => `${h.name} (${h.hospcode})`,
@@ -657,7 +705,7 @@ export default function ReportPage() {
       const base: Record<string, string | number> = {
         ลำดับ: item.order,
         "หมวดอาการ/โรค": item.category,
-        "อาการ/โรค": item.name,
+        "คำอธิบาย ICD-10 (อาการ/โรค)": item.name,
         "รหัส ICD-10 (แนวทาง)": item.icd10Label,
         "รหัสที่พบใน DB": item.matchedCodes.join(", "),
         จำนวนผู้ป่วยรวม: item.totalCases,
@@ -667,34 +715,39 @@ export default function ReportPage() {
       });
       return base;
     });
-    downloadCsv(
+    exportTable(
       rows,
       [
         "ลำดับ",
         "หมวดอาการ/โรค",
-        "อาการ/โรค",
+        "คำอธิบาย ICD-10 (อาการ/โรค)",
         "รหัส ICD-10 (แนวทาง)",
         "รหัสที่พบใน DB",
         "จำนวนผู้ป่วยรวม",
         ...hospitalCols,
       ],
-      `maekok-icd10-31-summary_${format(new Date(), "yyyy-MM-dd")}.csv`,
+      `maekok-icd10-31-summary_${format(new Date(), "yyyy-MM-dd")}`,
+      exportFormat,
+      "ICD10_31",
     );
   };
 
-  const handleExportIcd10Detail = (item: PdfIcd10SummaryRow) => {
+  const handleExportIcd10Detail = (
+    item: PdfIcd10SummaryRow,
+    exportFormat: "csv" | "xlsx" = "csv",
+  ) => {
     const rows = item.byHospital.map((bh, idx) => ({
       ลำดับ: idx + 1,
       รหัสสถานพยาบาล: bh.hospcode,
       โรงพยาบาล: bh.name,
       จังหวัด: bh.provname,
       อำเภอ: bh.district,
-      "อาการ/โรค": item.name,
+      "คำอธิบาย ICD-10 (อาการ/โรค)": item.name,
       "รหัส ICD-10 (แนวทาง)": item.icd10Label,
       "รหัสที่พบใน DB": bh.matchedCodes.join(", "),
       จำนวนผู้ป่วย: bh.totalCases,
     }));
-    downloadCsv(
+    exportTable(
       rows,
       [
         "ลำดับ",
@@ -702,12 +755,14 @@ export default function ReportPage() {
         "โรงพยาบาล",
         "จังหวัด",
         "อำเภอ",
-        "อาการ/โรค",
+        "คำอธิบาย ICD-10 (อาการ/โรค)",
         "รหัส ICD-10 (แนวทาง)",
         "รหัสที่พบใน DB",
         "จำนวนผู้ป่วย",
       ],
-      `maekok-icd10-${item.order}-by-hospital_${format(new Date(), "yyyy-MM-dd")}.csv`,
+      `maekok-icd10-${item.order}-by-hospital_${format(new Date(), "yyyy-MM-dd")}`,
+      exportFormat,
+      `ICD10_${item.order}`,
     );
   };
 
@@ -828,10 +883,11 @@ export default function ReportPage() {
     });
   }
   if (selectedDiagcode) {
+    const diagDesc = getIcd10Description(selectedDiagcode);
     activeFilters.push({
       key: "diagcode",
       label: "รหัส ICD-10",
-      value: selectedDiagcode,
+      value: diagDesc ? `${selectedDiagcode} — ${diagDesc}` : selectedDiagcode,
       onRemove: () => setSelectedDiagcode(""),
     });
   }
@@ -844,6 +900,62 @@ export default function ReportPage() {
         setSelectedHosps((prev) => prev.filter((h) => h.id !== hosp.id)),
     });
   });
+
+  const handleOnePageExport = (exportFormat: "pdf" | "png" | "jpeg") => {
+    const trendsViewLabel =
+      trendsView === "daily"
+        ? "รายวัน"
+        : trendsView === "weekly"
+          ? "รายสัปดาห์"
+          : "รายเดือน";
+
+    const filterSummary =
+      activeFilters.length > 0
+        ? activeFilters.map((f) => `${f.label}: ${f.value}`).join(" | ")
+        : "ข้อมูลทั้งหมดทุกปี (ไม่ได้เลือกตัวกรอง)";
+
+    const payload: OnePageExportPayload = {
+      title: "รายงานสรุปการเฝ้าระวังการเจ็บป่วยกรณีปนเปื้อนสารหนู",
+      subtitle: `เขตสุขภาพที่ 1 • สถานพยาบาลเฝ้าระวัง ${SURVEILLANCE_HOSPITAL_COUNT} แห่ง (${SURVEILLANCE_PROVINCES.map(
+        (p) => `${p.name} ${p.hospitalCount}`,
+      ).join(", ")}) • รหัส ICD-10 เฝ้าระวัง ${PDF_ICD10_ITEMS.length} รายการ`,
+      generatedAt: format(new Date(), "dd MMM yyyy HH:mm", { locale: th }),
+      filterSummary,
+      trendsViewLabel,
+      totalTargetHospitals: SURVEILLANCE_HOSPITAL_COUNT,
+      metrics: {
+        totalCases: metrics?.totalCases ?? 0,
+        hospitalCount: metrics?.hospitalCount ?? 0,
+        topProvince: metrics?.topProvince ?? "N/A",
+        topGroup: metrics?.topGroup ?? "N/A",
+      },
+      top5: {
+        topProvinces: top5Data.topProvinces,
+        topHospitals: top5Data.topHospitals,
+        topGroups: top5Data.topGroups,
+      },
+      hospitals: hospitalSummary.map((h) => ({
+        hospcode: h.hospcode,
+        name: h.name,
+        district: h.district,
+        provname: h.provname,
+        totalCases: h.totalCases,
+      })),
+      icd10Items: icd10Summary.map((item) => ({
+        order: item.order,
+        icd10Label: item.icd10Label,
+        name: item.name,
+        category: item.category,
+        totalCases: item.totalCases,
+      })),
+    };
+
+    if (exportFormat === "pdf") {
+      exportOnePagePdf(payload);
+    } else {
+      exportOnePageImage(payload, exportFormat);
+    }
+  };
 
   return (
     <main className="p-4 md:p-6 lg:p-8 bg-background min-h-screen">
@@ -863,7 +975,7 @@ export default function ReportPage() {
               ) • รหัส ICD-10 เฝ้าระวัง {PDF_ICD10_ITEMS.length} รายการ • *
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant={isGuidelineStartDate ? "default" : "outline"}
@@ -878,6 +990,45 @@ export default function ReportPage() {
             >
               ดูข้อมูลทุกปี
             </Button>
+            <div className="h-5 w-px bg-sky-300/70 dark:bg-sky-700/70 mx-0.5 hidden sm:block" />
+            <div className="inline-flex items-center gap-1 rounded-lg bg-background/80 border border-border/80 px-2 py-1">
+              <span className="text-xs font-medium text-muted-foreground mr-1">
+                One-Page A4:
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={loading.dashboard}
+                onClick={() => handleOnePageExport("pdf")}
+                className="h-7 px-2 text-xs gap-1 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                PDF
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={loading.dashboard}
+                onClick={() => handleOnePageExport("png")}
+                className="h-7 px-2 text-xs gap-1 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50"
+              >
+                <ImageDown className="h-3.5 w-3.5" />
+                PNG
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={loading.dashboard}
+                onClick={() => handleOnePageExport("jpeg")}
+                className="h-7 px-2 text-xs gap-1 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+              >
+                <ImageDown className="h-3.5 w-3.5" />
+                JPG
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -970,11 +1121,47 @@ export default function ReportPage() {
                     <Calendar
                       mode="single"
                       selected={startDate}
+                      defaultMonth={startDate}
                       onSelect={handleStartDateSelect}
                       autoFocus
                       locale={th}
                       className="border-0"
                     />
+                    <div className="flex items-center justify-between gap-1.5 border-t border-border/60 px-3 py-2 bg-muted/30">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        onClick={() =>
+                          handleStartDateSelect(getGuidelineStartDate())
+                        }
+                      >
+                        1 ม.ค. 2566
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        onClick={() =>
+                          handleStartDateSelect(
+                            new Date(new Date().getFullYear(), 0, 1),
+                          )
+                        }
+                      >
+                        ต้นปีนี้
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs text-muted-foreground"
+                        onClick={() => handleStartDateSelect(undefined)}
+                      >
+                        ล้างวันที่
+                      </Button>
+                    </div>
                   </PopoverContent>
                 </Popover>
               </div>
@@ -1007,12 +1194,33 @@ export default function ReportPage() {
                     <Calendar
                       mode="single"
                       selected={endDate}
+                      defaultMonth={endDate ?? startDate}
                       onSelect={setEndDate}
                       autoFocus
                       locale={th}
                       disabled={startDate ? { before: startDate } : undefined}
                       className="border-0"
                     />
+                    <div className="flex items-center justify-between gap-1.5 border-t border-border/60 px-3 py-2 bg-muted/30">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => setEndDate(new Date())}
+                      >
+                        วันนี้
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs text-muted-foreground"
+                        onClick={() => setEndDate(undefined)}
+                      >
+                        ล้างวันที่
+                      </Button>
+                    </div>
                   </PopoverContent>
                 </Popover>
               </div>
@@ -1110,11 +1318,14 @@ export default function ReportPage() {
                   </SelectTrigger>
                   <SelectContent className="border-border shadow-lg max-h-[300px]">
                     <SelectItem value="all">ทั้งหมด</SelectItem>
-                    {availableDiagcodes.map((d) => (
-                      <SelectItem key={d.code} value={d.code}>
-                        {d.code}
-                      </SelectItem>
-                    ))}
+                    {availableDiagcodes.map((d) => {
+                      const desc = getIcd10Description(d.code);
+                      return (
+                        <SelectItem key={d.code} value={d.code}>
+                          {desc ? `${d.code} — ${desc}` : d.code}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
@@ -1300,8 +1511,20 @@ export default function ReportPage() {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="h-[360px] pt-5">
-            <TrendsChart data={trendsData} loading={loading.dashboard} />
+          <CardContent className="h-[380px] pt-4">
+            <TrendsChart
+              chartId="overall"
+              data={trendsData}
+              loading={loading.dashboard}
+              exportFilename={`maekok-overall-trends-${trendsView}`}
+              exportTitle={`แนวโน้มผู้ป่วยรวมตามช่วงเวลา (${
+                trendsView === "daily"
+                  ? "รายวัน"
+                  : trendsView === "weekly"
+                    ? "รายสัปดาห์"
+                    : "รายเดือน"
+              })`}
+            />
           </CardContent>
         </Card>
 
@@ -1318,11 +1541,14 @@ export default function ReportPage() {
                 (คลิกชื่อ รพ. บนกราฟเพื่อเปิด/ปิดเส้น)
               </CardDescription>
             </CardHeader>
-            <CardContent className="h-[380px] pt-4">
+            <CardContent className="h-[400px] pt-3">
               <TrendsChart
+                chartId="hospital"
                 multiSeries={weeklyByHospital}
                 colorMap={HOSPITAL_COLOR_MAP}
                 loading={loading.dashboard}
+                exportFilename="maekok-weekly-by-hospital"
+                exportTitle="แนวโน้มผู้ป่วยรายสัปดาห์ แยกรายโรงพยาบาล"
               />
             </CardContent>
           </Card>
@@ -1337,11 +1563,14 @@ export default function ReportPage() {
                 (คลิกชื่อกลุ่มเพื่อเปิด/ปิดเส้น)
               </CardDescription>
             </CardHeader>
-            <CardContent className="h-[380px] pt-4">
+            <CardContent className="h-[400px] pt-3">
               <TrendsChart
+                chartId="group"
                 multiSeries={weeklyByGroup}
                 colorMap={DISEASE_GROUP_COLOR_MAP}
                 loading={loading.dashboard}
+                exportFilename="maekok-weekly-by-group"
+                exportTitle="แนวโน้มผู้ป่วยรายสัปดาห์ แยกรายกลุ่มโรค"
               />
             </CardContent>
           </Card>
@@ -1397,20 +1626,32 @@ export default function ReportPage() {
                   แสดงจำนวนผู้ป่วยรวมของโรงพยาบาลเฝ้าระวังใน
                   {SURVEILLANCE_PROVINCES.map(
                     (p) => `จังหวัด${p.name} (${p.hospitalCount} แห่ง)`,
-                  ).join(" และ ")}{" "}
+                  ).join(", ")}{" "}
                   — คลิกแถวเพื่อดูรายละเอียดแยกตามอาการโรค
                 </CardDescription>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleExportHospitals}
-                disabled={loading.dashboard || hospitalSummary.length === 0}
-                className="bg-white/15 hover:bg-white/25 text-white border-white/25 hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700"
-              >
-                <Download className="w-4 h-4 mr-1.5" />
-                Export CSV
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleExportHospitals("csv")}
+                  disabled={loading.dashboard || hospitalSummary.length === 0}
+                  className="bg-white/15 hover:bg-white/25 text-white border-white/25 hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700"
+                >
+                  <Download className="w-4 h-4 mr-1.5" />
+                  CSV
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleExportHospitals("xlsx")}
+                  disabled={loading.dashboard || hospitalSummary.length === 0}
+                  className="bg-white/15 hover:bg-white/25 text-white border-white/25 hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700"
+                >
+                  <FileSpreadsheet className="w-4 h-4 mr-1.5" />
+                  XLSX
+                </Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent className="pt-5 pb-6">
@@ -1540,12 +1781,22 @@ export default function ReportPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={handleExportIcd10}
+                  onClick={() => handleExportIcd10("csv")}
                   disabled={loading.dashboard || icd10Summary.length === 0}
                   className="bg-white/15 hover:bg-white/25 text-white border-white/25 hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700"
                 >
                   <Download className="w-4 h-4 mr-1.5" />
-                  Export CSV
+                  CSV
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleExportIcd10("xlsx")}
+                  disabled={loading.dashboard || icd10Summary.length === 0}
+                  className="bg-white/15 hover:bg-white/25 text-white border-white/25 hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700"
+                >
+                  <FileSpreadsheet className="w-4 h-4 mr-1.5" />
+                  XLSX
                 </Button>
               </div>
             </div>
@@ -1569,7 +1820,7 @@ export default function ReportPage() {
                         หมวดอาการ/โรค
                       </TableHead>
                       <TableHead className="text-muted-foreground font-medium">
-                        อาการ/โรค
+                        คำอธิบาย ICD-10 (อาการ/โรค)
                       </TableHead>
                       <TableHead className="text-muted-foreground font-medium">
                         รหัส ICD-10 (แนวทาง)
@@ -1670,16 +1921,28 @@ export default function ReportPage() {
                     `แสดง ${rawData.length} จากทั้งหมด ${totalCount.toLocaleString()} รายการ (ฐานข้อมูลสรุประดับจังหวัด/อำเภอ)`}
                 </CardDescription>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleExport}
-                disabled={loading.table || rawData.length === 0}
-                className="bg-white/15 hover:bg-white/25 text-white border-white/25 hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700"
-              >
-                <Download className="w-4 h-4 mr-1.5" />
-                Export CSV
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleExport("csv")}
+                  disabled={loading.table || rawData.length === 0}
+                  className="bg-white/15 hover:bg-white/25 text-white border-white/25 hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700"
+                >
+                  <Download className="w-4 h-4 mr-1.5" />
+                  CSV
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleExport("xlsx")}
+                  disabled={loading.table || rawData.length === 0}
+                  className="bg-white/15 hover:bg-white/25 text-white border-white/25 hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700"
+                >
+                  <FileSpreadsheet className="w-4 h-4 mr-1.5" />
+                  XLSX
+                </Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent className="pt-5 pb-6">
@@ -1712,6 +1975,9 @@ export default function ReportPage() {
                         </TableHead>
                         <TableHead className="text-muted-foreground font-medium">
                           รหัสโรค
+                        </TableHead>
+                        <TableHead className="text-muted-foreground font-medium">
+                          คำอธิบาย ICD-10
                         </TableHead>
                         <TableHead className="text-muted-foreground font-medium">
                           กลุ่มอาการ
@@ -1749,6 +2015,9 @@ export default function ReportPage() {
                               />
                               <span>{row.diagcode}</span>
                             </span>
+                          </TableCell>
+                          <TableCell className="text-xs text-foreground/90 max-w-[260px]">
+                            {getIcd10Description(row.diagcode) || "-"}
                           </TableCell>
                           <TableCell className="text-muted-foreground">
                             {row.groupname}
@@ -1881,16 +2150,34 @@ export default function ReportPage() {
                       ราย
                     </DialogDescription>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      handleExportHospitalDetail(selectedHospitalDetail)
-                    }
-                  >
-                    <Download className="w-4 h-4 mr-1.5" />
-                    Export CSV
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        handleExportHospitalDetail(
+                          selectedHospitalDetail,
+                          "csv",
+                        )
+                      }
+                    >
+                      <Download className="w-4 h-4 mr-1.5" />
+                      CSV
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        handleExportHospitalDetail(
+                          selectedHospitalDetail,
+                          "xlsx",
+                        )
+                      }
+                    >
+                      <FileSpreadsheet className="w-4 h-4 mr-1.5" />
+                      XLSX
+                    </Button>
+                  </div>
                 </div>
               </DialogHeader>
 
@@ -1990,7 +2277,7 @@ export default function ReportPage() {
                             หมวดอาการ/โรค
                           </TableHead>
                           <TableHead className="text-muted-foreground">
-                            อาการ/โรค
+                            คำอธิบาย ICD-10 (อาการ/โรค)
                           </TableHead>
                           <TableHead className="text-muted-foreground">
                             รหัส ICD-10
@@ -2101,14 +2388,28 @@ export default function ReportPage() {
                         ` • รหัสใน DB: ${selectedIcd10Detail.matchedCodes.join(", ")}`}
                     </DialogDescription>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleExportIcd10Detail(selectedIcd10Detail)}
-                  >
-                    <Download className="w-4 h-4 mr-1.5" />
-                    Export CSV
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        handleExportIcd10Detail(selectedIcd10Detail, "csv")
+                      }
+                    >
+                      <Download className="w-4 h-4 mr-1.5" />
+                      CSV
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        handleExportIcd10Detail(selectedIcd10Detail, "xlsx")
+                      }
+                    >
+                      <FileSpreadsheet className="w-4 h-4 mr-1.5" />
+                      XLSX
+                    </Button>
+                  </div>
                 </div>
               </DialogHeader>
 

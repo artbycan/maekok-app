@@ -50,3 +50,7 @@ exploited.log
 scanner_deployed.log
 data.log
 *.tar.gz
+รหัสsmog.xlsx
+~$รหัสsmog.xlsx
+/backups/
+แนวทางขอข้อมูลเพื่อเฝ้าระวัง.pdf

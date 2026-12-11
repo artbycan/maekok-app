@@ -118,6 +118,24 @@ export const SURVEILLANCE_HOSPITALS: readonly SurveillanceHospital[] = [
     provname: "เชียงใหม่",
     color: "#d97706",
   },
+  {
+    order: 10,
+    hospcode: "11205",
+    name: "โรงพยาบาลแม่สะเรียง",
+    district: "แม่สะเรียง",
+    provcode: "58",
+    provname: "แม่ฮ่องสอน",
+    color: "#ea580c",
+  },
+  {
+    order: 11,
+    hospcode: "11207",
+    name: "โรงพยาบาลสบเมย",
+    district: "สบเมย",
+    provcode: "58",
+    provname: "แม่ฮ่องสอน",
+    color: "#0d9488",
+  },
 ];
 
 export const SURVEILLANCE_HOSPITAL_COUNT = SURVEILLANCE_HOSPITALS.length;
@@ -271,7 +289,7 @@ export const PDF_ICD10_ITEMS: readonly PdfIcd10Item[] = [
   {
     order: 5,
     category: "อาการทางระบบประสาท",
-    name: "Extrapiramidal and movement disorders",
+    name: "Extrapyramidal and movement disorders",
     icd10Label: "G20-G26",
     matchPrefixes: ["G20", "G21", "G22", "G23", "G24", "G25", "G26"],
   },
@@ -471,6 +489,14 @@ export function matchPdfIcd10Item(diagcode: string): PdfIcd10Item | undefined {
   return PDF_ICD10_ITEMS.find((item) =>
     item.matchPrefixes.some((prefix) => normalized.startsWith(prefix))
   );
+}
+
+/**
+ * Returns the official ICD-10 description from แนวทางขอข้อมูลเพื่อเฝ้าระวัง.pdf.
+ */
+export function getIcd10Description(diagcode?: string | null): string {
+  if (!diagcode) return "";
+  return matchPdfIcd10Item(diagcode)?.name || "";
 }
 
 /**
